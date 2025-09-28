@@ -1,5 +1,6 @@
-import React, { useState, useContext, useEffect } from "react";
-import { View, TextInput, Button, Text } from "react-native";
+// src/screens/LoginScreen.tsx
+import React, { useState, useContext } from "react";
+import { View, TextInput, Text, TouchableOpacity, Alert } from "react-native";
 import { AuthContext } from "../contexts/AuthContext";
 
 export default function LoginScreen({ navigation }: any) {
@@ -9,63 +10,73 @@ export default function LoginScreen({ navigation }: any) {
 
   const handleLogin = () => {
     if (!email || !password) {
-      console.log("❌ Missing email or password");
+      Alert.alert("Error", "Please fill in both fields.");
       return;
     }
-    console.log("✅ Logging in with:", email, password);
     login(email.trim(), password);
   };
 
-  // 👇 Redirect once user is logged in
-  useEffect(() => {
-    if (user) {
-      console.log("🎉 Login success, navigating to HomeScreen");
-      navigation.replace("Home"); // make sure you have a "Home" screen in your navigator
-    }
-  }, [user]);
+  // Redirect after login
+  if (user) {
+    navigation.replace("App");
+  }
 
   return (
-    <View style={{ flex: 1, padding: 20, justifyContent: "center" }}>
-      <Text style={{ fontSize: 24, marginBottom: 20, textAlign: "center" }}>
-        User Login
-      </Text>
+    <View className="flex-1 bg-white justify-center p-6">
+      {/* Main Content Container */}
+      <View className="w-full max-w-sm mx-auto">
+        {/* Header */}
+        <View className="mb-8 items-center">
+          <Text className="text-5xl font-bold text-gray-700 pb-2">
+            📦Inventori
+          </Text>
+          <Text className="text-gray-500">Login to your account</Text>
+        </View>
 
-      <TextInput
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        style={{
-          borderWidth: 1,
-          borderColor: "#ccc",
-          padding: 10,
-          marginBottom: 15,
-          borderRadius: 5,
-        }}
-      />
+        {/* Email Input */}
+        <TextInput
+          placeholder="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          className="border border-gray-300 p-3 rounded-lg mb-4"
+        />
 
-      <TextInput
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        style={{
-          borderWidth: 1,
-          borderColor: "#ccc",
-          padding: 10,
-          marginBottom: 15,
-          borderRadius: 5,
-        }}
-      />
+        {/* Password Input */}
+        <TextInput
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          className="border border-gray-300 p-3 rounded-lg mb-4"
+        />
 
-      <Button title="Login" onPress={handleLogin} />
+        {/* Error Message */}
+        {error && (
+          <Text className="text-red-500 mb-4 text-center">{error}</Text>
+        )}
 
-      {error && (
-        <Text style={{ color: "red", marginTop: 15, textAlign: "center" }}>
-          {error}
-        </Text>
-      )}
+        {/* Login Button */}
+        <TouchableOpacity
+          className="bg-teal-600 py-3 rounded-lg mb-4"
+          onPress={handleLogin}
+        >
+          <Text className="text-white text-center font-semibold">Login</Text>
+        </TouchableOpacity>
+
+        {/* Forgot Password & Register Links */}
+        <View className="flex-row justify-between mt-4">
+          <TouchableOpacity
+            onPress={() => navigation.navigate("ForgotPassword")}
+          >
+            <Text className="text-teal-600 underline">Forgot Password?</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate("Register")}>
+            <Text className="text-teal-600 underline">Register</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
   );
 }

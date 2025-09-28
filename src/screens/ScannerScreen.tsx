@@ -1,5 +1,6 @@
+// src/screens/ScannerScreen.tsx
 import React from "react";
-import { View, Text, Alert } from "react-native";
+import { View, Text, Alert, TouchableOpacity } from "react-native";
 import BarcodeScanner from "../components/BarcodeScanner";
 
 export default function ScannerScreen({ navigation }: any) {
@@ -13,11 +14,24 @@ export default function ScannerScreen({ navigation }: any) {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <Text style={{ textAlign: "center", margin: 10, fontSize: 18 }}>
-        Scan a barcode or QR code
-      </Text>
-      <BarcodeScanner onScanned={handleScanned} />
+    <View className="flex-1 bg-black">
+      {/* Back Button */}
+      <TouchableOpacity
+        className="absolute top-12 left-6 z-10 p-2 bg-white rounded-full"
+        onPress={() => navigation.goBack()}
+      >
+        <Text className="text-black font-bold">←</Text>
+      </TouchableOpacity>
+
+      {/* Header */}
+      <View className="mt-16 items-center">
+        <Text className="text-white text-lg">Scan a barcode or QR code</Text>
+      </View>
+
+      {/* Scanner */}
+      <View className="flex-1 mt-8">
+        <BarcodeScanner onScanned={handleScanned} />
+      </View>
     </View>
   );
 }

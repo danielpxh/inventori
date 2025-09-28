@@ -1,5 +1,6 @@
+// src/components/BarcodeScanner.tsx
 import React, { useState, useEffect } from "react";
-import { View, Text, Button } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { Camera, CameraView } from "expo-camera";
 import type { BarcodeScanningResult } from "expo-camera";
 
@@ -19,10 +20,18 @@ export default function BarcodeScanner({
   }, []);
 
   if (hasPermission === null) {
-    return <Text>Requesting camera permission...</Text>;
+    return (
+      <View className="flex-1 justify-center items-center">
+        <Text>Requesting camera permission...</Text>
+      </View>
+    );
   }
   if (hasPermission === false) {
-    return <Text>No access to camera</Text>;
+    return (
+      <View className="flex-1 justify-center items-center">
+        <Text>No access to camera</Text>
+      </View>
+    );
   }
 
   const handleBarCodeScanned = ({ data }: BarcodeScanningResult) => {
@@ -39,7 +48,12 @@ export default function BarcodeScanner({
       />
 
       {!scanning && (
-        <Button title="Scan Again" onPress={() => setScanning(true)} />
+        <TouchableOpacity
+          className="absolute bottom-8 left-1/2 -translate-x-1/2 bg-white p-3 rounded-full"
+          onPress={() => setScanning(true)}
+        >
+          <Text className="text-blue-600 font-semibold">Scan Again</Text>
+        </TouchableOpacity>
       )}
     </View>
   );

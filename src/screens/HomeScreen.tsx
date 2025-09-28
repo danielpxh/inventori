@@ -1,32 +1,76 @@
+// src/screens/HomeScreen.tsx
 import React, { useContext } from "react";
-import { View, Text, Button } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { AuthContext } from "../contexts/AuthContext";
+import { useNavigation, DrawerActions } from "@react-navigation/native";
 
 export default function HomeScreen({ navigation }: any) {
   const { user, logout } = useContext(AuthContext);
+  const nav = useNavigation();
 
   return (
-    <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-      <Text style={{ fontSize: 22, marginBottom: 20 }}>📦 Inventori</Text>
-      {user ? (
-        <>
-          <Button
-            title="Scan Item"
-            onPress={() => navigation.navigate("Scanner")}
-          />
-          <Button
-            title="Inventory List"
-            onPress={() => navigation.navigate("InventoryList")}
-          />
-          <Button
-            title="Add Item"
-            onPress={() => navigation.navigate("AddEditItem")}
-          />
-          <Button title="Logout" onPress={logout} />
-        </>
-      ) : (
-        <Button title="Login" onPress={() => navigation.navigate("Login")} />
-      )}
+    <View className="flex-1 bg-gray-50 px-6 pt-12">
+      {/* Drawer Toggle */}
+      <TouchableOpacity
+        className="absolute top-8 left-6 z-10 p-2 bg-blue-600 rounded-full"
+        onPress={() => nav.dispatch(DrawerActions.openDrawer())}
+      >
+        <Text className="text-white font-bold">☰</Text>
+      </TouchableOpacity>
+
+      {/* Content */}
+      <View className="flex-1 justify-center items-center">
+        <Text className="text-3xl font-bold mb-8 text-blue-700">
+          📦 Inventori
+        </Text>
+
+        {user ? (
+          <>
+            <TouchableOpacity
+              className="bg-blue-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              onPress={() => navigation.navigate("Scanner")}
+            >
+              <Text className="text-white text-center font-semibold">
+                Scan Item
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-green-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              onPress={() => navigation.navigate("InventoryList")}
+            >
+              <Text className="text-white text-center font-semibold">
+                Inventory List
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-amber-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              onPress={() => navigation.navigate("AddEditItem")}
+            >
+              <Text className="text-white text-center font-semibold">
+                Add Item
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-red-600 py-3 px-6 rounded-lg w-full max-w-xs"
+              onPress={logout}
+            >
+              <Text className="text-white text-center font-semibold">
+                Logout
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <TouchableOpacity
+            className="bg-blue-600 py-3 px-6 rounded-lg w-full max-w-xs"
+            onPress={() => navigation.navigate("Login")}
+          >
+            <Text className="text-white text-center font-semibold">Login</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }

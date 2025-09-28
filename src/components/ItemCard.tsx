@@ -1,5 +1,6 @@
+// src/components/ItemCard.tsx
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { TouchableOpacity, Text, View } from "react-native";
 import { InventoryItem } from "../types";
 
 interface Props {
@@ -9,26 +10,14 @@ interface Props {
 
 export default function ItemCard({ item, onPress }: Props) {
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress}>
-      <Text style={styles.title}>{item.name}</Text>
-      <Text>SKU: {item.sku}</Text>
-      <Text>Qty: {item.quantity}</Text>
-      <Text>Location: {item.location}</Text>
+    <TouchableOpacity
+      className="p-4 mb-3 bg-white border border-gray-200 rounded-xl shadow-sm"
+      onPress={onPress}
+    >
+      <Text className="text-lg font-bold text-gray-800">{item.name}</Text>
+      <Text className="text-sm text-gray-600 mt-1">SKU: {item.sku}</Text>
+      <Text className="text-sm text-gray-600">Qty: {item.quantity}</Text>
+      <Text className="text-sm text-gray-600">Location: {item.location}</Text>
     </TouchableOpacity>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    padding: 12,
-    marginVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#ccc",
-    backgroundColor: "#fff",
-  },
-  title: {
-    fontWeight: "bold",
-    fontSize: 16,
-  },
-});
