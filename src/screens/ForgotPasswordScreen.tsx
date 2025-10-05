@@ -46,6 +46,9 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         <Text className="text-5xl font-bold text-teal-700">
           ⏳Forgot Password
         </Text>
+        <Text className="text-gray-500">
+          Enter your email to reset your password
+        </Text>
       </View>
 
       {/* Form */}

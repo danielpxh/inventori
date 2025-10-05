@@ -11,23 +11,25 @@ export default function HomeScreen({ navigation }: any) {
   return (
     <View className="flex-1 bg-gray-50 px-6 pt-12">
       {/* Drawer Toggle */}
-      <TouchableOpacity
-        className="absolute top-8 left-6 z-10 p-2 bg-blue-600 rounded-full"
+      {/* <TouchableOpacity
+        className="absolute top-8 left-6 z-10 p-2 bg-teal-600 rounded-full"
         onPress={() => nav.dispatch(DrawerActions.openDrawer())}
       >
         <Text className="text-white font-bold">☰</Text>
-      </TouchableOpacity>
+      </TouchableOpacity> */}
 
       {/* Content */}
-      <View className="flex-1 justify-center items-center">
-        <Text className="text-3xl font-bold mb-8 text-blue-700">
-          📦 Inventori
+      <View className="justify-center items-center">
+        <Text className="text-5xl font-bold mb-8 text-teal-500 p-3">
+          📦Inventori
         </Text>
-
+        <Text className="text-gray-800 text-lg mb-12">
+          {user ? `Welcome, ${user.email}` : "Please log in to continue."}
+        </Text>
         {user ? (
           <>
             <TouchableOpacity
-              className="bg-blue-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              className="bg-teal-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
               onPress={() => navigation.navigate("Scanner")}
             >
               <Text className="text-white text-center font-semibold">
@@ -36,7 +38,7 @@ export default function HomeScreen({ navigation }: any) {
             </TouchableOpacity>
 
             <TouchableOpacity
-              className="bg-green-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              className="bg-teal-700 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
               onPress={() => navigation.navigate("InventoryList")}
             >
               <Text className="text-white text-center font-semibold">
@@ -45,7 +47,7 @@ export default function HomeScreen({ navigation }: any) {
             </TouchableOpacity>
 
             <TouchableOpacity
-              className="bg-amber-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              className="bg-teal-800 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
               onPress={() => navigation.navigate("AddEditItem")}
             >
               <Text className="text-white text-center font-semibold">
@@ -54,7 +56,7 @@ export default function HomeScreen({ navigation }: any) {
             </TouchableOpacity>
 
             <TouchableOpacity
-              className="bg-red-600 py-3 px-6 rounded-lg w-full max-w-xs"
+              className="bg-teal-900 py-3 px-6 rounded-lg w-full max-w-xs"
               onPress={logout}
             >
               <Text className="text-white text-center font-semibold">
@@ -64,7 +66,7 @@ export default function HomeScreen({ navigation }: any) {
           </>
         ) : (
           <TouchableOpacity
-            className="bg-blue-600 py-3 px-6 rounded-lg w-full max-w-xs"
+            className="bg-teal-600 py-3 px-6 rounded-lg w-full max-w-xs"
             onPress={() => navigation.navigate("Login")}
           >
             <Text className="text-white text-center font-semibold">Login</Text>
