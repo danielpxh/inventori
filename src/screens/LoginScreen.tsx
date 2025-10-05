@@ -70,10 +70,12 @@ export default function LoginScreen({ navigation }: any) {
           <TouchableOpacity
             onPress={() => navigation.navigate("ForgotPassword")}
           >
-            <Text className="text-teal-600 underline">Forgot Password?</Text>
+            <Text className="text-teal-600 underline text-lg">
+              Forgot Password?
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => navigation.navigate("Register")}>
-            <Text className="text-teal-600 underline">Register</Text>
+            <Text className="text-teal-600 underline text-lg">Register</Text>
           </TouchableOpacity>
         </View>
       </View>
