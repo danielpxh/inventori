@@ -27,10 +27,15 @@ export default function LoginScreen({ navigation }: any) {
       <View className="w-full max-w-sm mx-auto">
         {/* Header */}
         <View className="mb-8 items-center">
-          <Text className="text-5xl font-bold text-gray-700 pb-2">
+          <Text className="text-5xl font-bold text-gray-700 pb-2 text-center">
             📦Inventori
           </Text>
-          <Text className="text-gray-500">Login to your account</Text>
+          <Text className=" text-lg font-semibold text-gray-700 text-center mb-4">
+            Your Own Inventory Management System
+          </Text>
+          <Text className="text-gray-500 text-center">
+            Login to your account
+          </Text>
         </View>
 
         {/* Email Input */}
