@@ -56,7 +56,7 @@ export default function RegisterScreen({ navigation }: any) {
         <Text className="text-5xl font-bold text-teal-700 pb-2">
           📱Register User
         </Text>
-        <Text className="text-gray-500">Create a new account</Text>
+        <Text className="text-gray-500">Create a new user account</Text>
       </View>
 
       {/* Form */}
