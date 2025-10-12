@@ -3,6 +3,7 @@ import React, { useContext } from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import { createDrawerNavigator } from "@react-navigation/drawer";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import HomeScreen from "./src/screens/HomeScreen";
 import ScannerScreen from "./src/screens/ScannerScreen";
@@ -33,22 +34,92 @@ function AppDrawer() {
   return (
     <Drawer.Navigator
       screenOptions={{
-        headerShown: true,
-        drawerStyle: {
-          backgroundColor: "#f8fafc",
-          width: 240,
+        headerStyle: {
+          backgroundColor: "#0D9488", // teal-600
         },
+        headerTintColor: "#fff",
+        drawerStyle: {
+          backgroundColor: "#f8fafc", // slate-50
+          width: 260,
+        },
+        drawerActiveTintColor: "#0D9488",
+        drawerInactiveTintColor: "#475569", // slate-600
         drawerLabelStyle: {
-          fontSize: 16,
-          fontWeight: "500",
+          fontSize: 15,
+          fontWeight: "600",
         },
       }}
     >
-      <Drawer.Screen name="Home" component={HomeScreen} />
-      <Drawer.Screen name="Scanner" component={ScannerScreen} />
-      <Drawer.Screen name="InventoryList" component={InventoryListScreen} />
-      <Drawer.Screen name="ItemDetail" component={ItemDetailScreen} />
-      <Drawer.Screen name="AddEditItem" component={AddEditItemScreen} />
+      <Drawer.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          title: "Dashboard",
+          drawerIcon: ({ color, size }) => (
+            <MaterialCommunityIcons
+              name="home-outline"
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Drawer.Screen
+        name="Scanner"
+        component={ScannerScreen}
+        options={{
+          title: "Scan Items",
+          drawerIcon: ({ color, size }) => (
+            <MaterialCommunityIcons
+              name="barcode-scan"
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Drawer.Screen
+        name="Inventory List"
+        component={InventoryListScreen}
+        options={{
+          title: "Show Inventory List",
+          drawerIcon: ({ color, size }) => (
+            <MaterialCommunityIcons
+              name="clipboard-list-outline"
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Drawer.Screen
+        name="Item Detail"
+        component={ItemDetailScreen}
+        options={{
+          title: "Check Item Details",
+          drawerIcon: ({ color, size }) => (
+            <MaterialCommunityIcons
+              name="information-outline"
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Drawer.Screen
+        name="Add/Edit Item"
+        component={AddEditItemScreen}
+        options={{
+          title: "Add/ Edit Items",
+          drawerIcon: ({ color, size }) => (
+            <MaterialCommunityIcons
+              name="plus-box-outline"
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
     </Drawer.Navigator>
   );
 }

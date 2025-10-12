@@ -20,7 +20,7 @@ export default function HomeScreen({ navigation }: any) {
 
       {/* Content */}
       <View className="justify-center items-center">
-        <Text className="text-5xl font-bold mb-8 text-teal-500 p-3">
+        <Text className="text-5xl font-bold mb-8 text-teal-600 p-3">
           📦Inventori
         </Text>
         <Text className="text-gray-800 text-lg mb-12">
@@ -29,17 +29,17 @@ export default function HomeScreen({ navigation }: any) {
         {user ? (
           <>
             <TouchableOpacity
-              className="bg-teal-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              className="bg-teal-400 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
               onPress={() => navigation.navigate("Scanner")}
             >
               <Text className="text-white text-center font-semibold">
-                Scan Item
+                Scan Items
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              className="bg-teal-700 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
-              onPress={() => navigation.navigate("InventoryList")}
+              className="bg-teal-600 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
+              onPress={() => navigation.navigate("Inventory List")}
             >
               <Text className="text-white text-center font-semibold">
                 Inventory List
@@ -48,15 +48,15 @@ export default function HomeScreen({ navigation }: any) {
 
             <TouchableOpacity
               className="bg-teal-800 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
-              onPress={() => navigation.navigate("AddEditItem")}
+              onPress={() => navigation.navigate("Add/EditItem")}
             >
               <Text className="text-white text-center font-semibold">
-                Add Item
+                Add/Edit Inventory Items
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              className="bg-teal-900 py-3 px-6 rounded-lg w-full max-w-xs"
+              className="bg-teal-950 py-3 px-6 rounded-lg w-full max-w-xs"
               onPress={logout}
             >
               <Text className="text-white text-center font-semibold">
