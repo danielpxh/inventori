@@ -44,9 +44,10 @@ export default function ForgotPasswordScreen({ navigation }: any) {
       {/* Header */}
       <View className="items-center mb-8">
         <Text className="text-5xl font-bold text-teal-700">
-          ⏳Forgot Password
+          <Text className="text-[40px]">🔐</Text>
+          Forgot Password
         </Text>
-        <Text className="text-gray-500">
+        <Text className="text-gray-500 mt-2">
           Enter your email to reset your password
         </Text>
       </View>
