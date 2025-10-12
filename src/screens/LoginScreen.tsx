@@ -66,7 +66,7 @@ export default function LoginScreen({ navigation }: any) {
           <Text className="text-5xl font-bold text-gray-700 pb-2 text-center">
             📦Inventori
           </Text>
-          <Text className=" text-lg font-semibold text-gray-700 text-center mb-4">
+          <Text className=" text-lg font-semibold text-gray-700 text-center mb-1">
             Your Own Inventory Management System
           </Text>
           <Text className="text-gray-500 text-center">
