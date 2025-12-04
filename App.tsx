@@ -33,6 +33,7 @@ function AuthStack() {
 function AppDrawer() {
   return (
     <Drawer.Navigator
+      detachInactiveScreens={false} // This prevents drawer screens from unmounting and remounting.
       screenOptions={{
         headerStyle: {
           backgroundColor: "#0D9488", // teal-600
@@ -129,9 +130,17 @@ function AppComponents() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {!user ? (
-        <Stack.Screen name="Auth" component={AuthStack} />
+        <Stack.Group key="auth">
+          <Stack.Screen
+            name="Auth"
+            component={AuthStack}
+            options={{ headerShown: false }}
+          />
+        </Stack.Group>
       ) : (
-        <Stack.Screen name="App" component={AppDrawer} />
+        <Stack.Group key="'app">
+          <Stack.Screen name="App" component={AppDrawer} />
+        </Stack.Group>
       )}
     </Stack.Navigator>
   );
