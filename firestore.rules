@@ -5,21 +5,31 @@ service cloud.firestore {
 
     // Inventory items are private to their owner.
     match /items/{itemId} {
-      // Read a single doc or query the collection only for your own items.
       allow read: if request.auth != null
                   && resource.data.ownerId == request.auth.uid;
 
-      // New items must be stamped with the creator's uid.
       allow create: if request.auth != null
                     && request.resource.data.ownerId == request.auth.uid;
 
-      // Only the owner may modify, and ownership cannot be reassigned.
       allow update: if request.auth != null
                     && resource.data.ownerId == request.auth.uid
                     && request.resource.data.ownerId == request.auth.uid;
 
       allow delete: if request.auth != null
                     && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Stock movement history, also private to its owner.
+    // Transactions are an append-only audit log: create + read only,
+    // no updates or deletes from clients.
+    match /transactions/{txId} {
+      allow read: if request.auth != null
+                  && resource.data.ownerId == request.auth.uid;
+
+      allow create: if request.auth != null
+                    && request.resource.data.ownerId == request.auth.uid;
+
+      allow update, delete: if false;
     }
 
     // Everything else is denied by default.
