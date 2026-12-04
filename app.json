@@ -13,9 +13,11 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.danielpxh.inventori"
     },
     "android": {
+      "package": "com.danielpxh.inventori",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -27,8 +29,12 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-barcode-scanner"
-      // "nativewind/plugin"
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Inventori uses the camera to scan item barcodes and QR codes."
+        }
+      ]
     ]
   }
 }
