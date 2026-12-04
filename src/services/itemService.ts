@@ -6,13 +6,16 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  query,
+  where,
 } from "firebase/firestore";
 import { InventoryItem } from "../types";
 
 const inventoryRef = collection(db, "items");
 
-export const getItems = async (): Promise<InventoryItem[]> => {
-  const snapshot = await getDocs(inventoryRef);
+export const getItems = async (ownerId: string): Promise<InventoryItem[]> => {
+  const ownerQuery = query(inventoryRef, where("ownerId", "==", ownerId));
+  const snapshot = await getDocs(ownerQuery);
   return snapshot.docs.map((d) => ({
     id: d.id,
     ...d.data(),

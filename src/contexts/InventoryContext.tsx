@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect } from "react";
+import React, { createContext, useState, useEffect, useContext } from "react";
 import { InventoryItem } from "../types";
 import {
   getItems,
@@ -6,10 +6,13 @@ import {
   updateItemDb,
   deleteItemDb,
 } from "../services/itemService";
+import { AuthContext } from "./AuthContext";
+
+type NewItem = Omit<InventoryItem, "ownerId">;
 
 interface InventoryContextProps {
   items: InventoryItem[];
-  addItem: (item: InventoryItem) => void;
+  addItem: (item: NewItem) => void;
   updateItem: (id: string, item: Partial<InventoryItem>) => void;
   deleteItem: (id: string) => void;
 }
@@ -23,14 +26,21 @@ export const InventoryProvider = ({
 }: {
   children: React.ReactNode;
 }) => {
+  const { user } = useContext(AuthContext);
   const [items, setItems] = useState<InventoryItem[]>([]);
 
   useEffect(() => {
-    getItems().then(setItems);
-  }, []);
+    if (!user) {
+      setItems([]);
+      return;
+    }
+    getItems(user.uid).then(setItems);
+  }, [user]);
 
-  const addItem = (item: InventoryItem) => {
-    addItemDb(item).then((id) => setItems([...items, { ...item, id }]));
+  const addItem = (item: NewItem) => {
+    if (!user) return;
+    const ownedItem: InventoryItem = { ...item, ownerId: user.uid };
+    addItemDb(ownedItem).then((id) => setItems([...items, { ...ownedItem, id }]));
   };
 
   const updateItem = (id: string, data: Partial<InventoryItem>) => {

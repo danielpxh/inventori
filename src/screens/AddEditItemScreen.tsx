@@ -35,6 +35,7 @@ export default function AddEditItemScreen({ route, navigation }: any) {
         barcode: code,
         quantity: Number(quantity),
         location,
+        lastUpdated: new Date().toISOString(),
       });
     } else {
       addItem({
