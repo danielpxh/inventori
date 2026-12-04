@@ -14,7 +14,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 export default function LoginScreen({ navigation }: any) {
-  const { login, error, user } = useContext(AuthContext);
+  const { login, error } = useContext(AuthContext);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -25,36 +25,29 @@ export default function LoginScreen({ navigation }: any) {
       Alert.alert("Error", "Please fill in both fields.");
       return;
     }
-    await saveCredentials();
+    await saveEmail();
     login(email.trim(), password);
+    // Navigation happens automatically: App.tsx swaps to the app stack
+    // once AuthContext's user becomes non-null.
   };
 
-  // Redirect after login
-  if (user) {
-    navigation.replace("App");
-  }
-
-  const saveCredentials = async () => {
+  const saveEmail = async () => {
     if (rememberMe) {
-      await AsyncStorage.setItem("email", email);
-      await AsyncStorage.setItem("password", password);
+      await AsyncStorage.setItem("email", email.trim());
     } else {
       await AsyncStorage.removeItem("email");
-      await AsyncStorage.removeItem("password");
     }
   };
 
   useEffect(() => {
-    const loadCredentials = async () => {
+    const loadEmail = async () => {
       const savedEmail = await AsyncStorage.getItem("email");
-      const savedPassword = await AsyncStorage.getItem("password");
-      if (savedEmail && savedPassword) {
+      if (savedEmail) {
         setEmail(savedEmail);
-        setPassword(savedPassword);
         setRememberMe(true);
       }
     };
-    loadCredentials();
+    loadEmail();
   }, []);
 
   return (
@@ -84,7 +77,7 @@ export default function LoginScreen({ navigation }: any) {
           className="border border-gray-300 p-3 rounded-lg mb-4"
         />
 
-        <View className="relative mb=4">
+        <View className="relative mb-4">
           {/* Password Input */}
           <TextInput
             placeholder="Password"

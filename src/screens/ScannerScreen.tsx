@@ -8,7 +8,7 @@ export default function ScannerScreen({ navigation }: any) {
     Alert.alert("Scanned Code", barcode, [
       {
         text: "OK",
-        onPress: () => navigation.navigate("AddEditItem", { barcode }),
+        onPress: () => navigation.navigate("Add/Edit Item", { barcode }),
       },
     ]);
   };

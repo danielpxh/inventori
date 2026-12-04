@@ -57,7 +57,7 @@ export default function ItemDetailScreen({ route, navigation }: any) {
         {/* Buttons */}
         <TouchableOpacity
           className="bg-green-600 py-3 rounded-lg mb-4"
-          onPress={() => navigation.navigate("AddEditItem", { id })}
+          onPress={() => navigation.navigate("Add/Edit Item", { id })}
         >
           <Text className="text-white text-center font-semibold">Edit</Text>
         </TouchableOpacity>

@@ -31,7 +31,7 @@ export default function InventoryListScreen({ navigation }: any) {
               <ItemCard
                 item={item}
                 onPress={() =>
-                  navigation.navigate("ItemDetail", { id: item.id })
+                  navigation.navigate("Item Detail", { id: item.id })
                 }
               />
             )}

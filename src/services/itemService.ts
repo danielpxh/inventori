@@ -28,11 +28,11 @@ export const updateItemDb = async (
   id: string,
   data: Partial<InventoryItem>
 ) => {
-  const itemDoc = doc(db, "inventory", id);
+  const itemDoc = doc(db, "items", id);
   await updateDoc(itemDoc, data);
 };
 
 export const deleteItemDb = async (id: string) => {
-  const itemDoc = doc(db, "inventory", id);
+  const itemDoc = doc(db, "items", id);
   await deleteDoc(itemDoc);
 };

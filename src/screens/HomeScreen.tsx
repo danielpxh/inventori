@@ -48,7 +48,7 @@ export default function HomeScreen({ navigation }: any) {
 
             <TouchableOpacity
               className="bg-teal-800 py-3 px-6 rounded-lg w-full max-w-xs mb-4"
-              onPress={() => navigation.navigate("Add/EditItem")}
+              onPress={() => navigation.navigate("Add/Edit Item")}
             >
               <Text className="text-white text-center font-semibold">
                 Add/Edit Inventory Items
