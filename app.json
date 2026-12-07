@@ -23,7 +23,10 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,6 +38,18 @@
           "cameraPermission": "Inventori uses the camera to scan item barcodes and QR codes."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5e92f1cf-630f-4b2d-94a0-3732ec25f24f"
+      }
+    },
+    "owner": "dptf",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5e92f1cf-630f-4b2d-94a0-3732ec25f24f"
+    }
   }
 }
