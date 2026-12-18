@@ -3,11 +3,39 @@ import React, { useContext, useMemo, useState } from "react";
 import { View, Text, Alert } from "react-native";
 import { AuthContext } from "../contexts/AuthContext";
 import { Button, Card, Field, Header, KeyValue, PasswordMeter, Screen, SectionHeader } from "../components/ui";
-import { colors, spacing, typography } from "../theme";
+import { deleteAccountRemote } from "../services/account";
+import { spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { passwordStrength, splitName, toTitleCase } from "../utils/validators";
 
 export default function ProfileScreen({ navigation }: any) {
-  const { user, updateName, changePassword } = useContext(AuthContext);
+  const { colors, typography } = useTheme();
+  const { user, updateName, changePassword, logout } = useContext(AuthContext);
+  const [deleting, setDeleting] = useState(false);
+
+  const confirmDelete = () => {
+    Alert.alert(
+      "Delete account?",
+      "All your products and movement history will be permanently deleted. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await deleteAccountRemote();
+              await logout();
+            } catch (e: any) {
+              setDeleting(false);
+              Alert.alert("Could not delete account", e?.message ?? "Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  };
   const initial = splitName(user?.displayName ?? "");
   const [firstName, setFirstName] = useState(initial.firstName);
   const [lastName, setLastName] = useState(initial.lastName);
@@ -84,6 +112,15 @@ export default function ProfileScreen({ navigation }: any) {
         <Text style={[typography.caption, { marginTop: spacing.md }]}>
           You'll be asked for your current password to confirm it's you.
         </Text>
+      </Card>
+
+      <SectionHeader title="Delete account" />
+      <Card>
+        <Text style={typography.body}>
+          This permanently deletes your products, movement history and login. It cannot be undone.
+        </Text>
+        <View style={{ height: spacing.md }} />
+        <Button label="Delete my account" icon="trash-can-outline" variant="danger" onPress={confirmDelete} loading={deleting} />
       </Card>
     </Screen>
   );

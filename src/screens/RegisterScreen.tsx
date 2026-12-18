@@ -3,12 +3,14 @@ import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollVie
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { AuthContext } from "../contexts/AuthContext";
 import { Button, Field, PasswordMeter, Screen } from "../components/ui";
-import { colors, spacing, typography } from "../theme";
+import { spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { isValidEmail, passwordStrength, toTitleCase } from "../utils/validators";
 import { AuthHero } from "./AuthHero";
 import { GoogleSection } from "./GoogleButton";
 
 export default function RegisterScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { register } = useContext(AuthContext);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");

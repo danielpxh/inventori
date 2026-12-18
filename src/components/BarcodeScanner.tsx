@@ -4,7 +4,8 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import type { BarcodeScanningResult } from "expo-camera";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button } from "./ui";
-import { colors, radius, spacing } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 
 /**
  * Camera view with a framing reticle. Calls onScanned once per detected code;
@@ -17,6 +18,7 @@ export default function BarcodeScanner({
   active: boolean;
   onScanned: (data: string) => void;
 }) {
+  const { colors, typography } = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -91,6 +93,7 @@ export default function BarcodeScanner({
 const absoluteFill = { position: "absolute" as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 function Corner({ pos }: { pos: "tl" | "tr" | "bl" | "br" }) {
+  const { colors, typography } = useTheme();
   const size = 28;
   const thickness = 4;
   const top = pos[0] === "t";

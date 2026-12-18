@@ -4,7 +4,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { AuthContext } from "../contexts/AuthContext";
 import { Button, Field, Screen } from "../components/ui";
-import { colors, radius, spacing, typography } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { isValidEmail } from "../utils/validators";
 import { AuthHero } from "./AuthHero";
 import { GoogleSection } from "./GoogleButton";
@@ -12,6 +13,7 @@ import { GoogleSection } from "./GoogleButton";
 const REMEMBER_KEY = "auth.rememberedEmail";
 
 export default function LoginScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { login } = useContext(AuthContext);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

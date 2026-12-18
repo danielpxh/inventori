@@ -4,7 +4,8 @@ import { Modal, View, Text, TouchableOpacity, Alert, Pressable, KeyboardAvoiding
 import { InventoryContext } from "../contexts/InventoryContext";
 import { StockMovementType } from "../types";
 import { Button, Field, Segmented } from "./ui";
-import { colors, radius, shadow, spacing, typography } from "../theme";
+import { radius, shadow, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { formatNumber } from "../utils/format";
 
 interface Props {
@@ -24,6 +25,7 @@ const MODE_OPTIONS: { value: StockMovementType; label: string; icon: any }[] = [
 ];
 
 export default function StockAdjustModal({ visible, itemId, itemName, unit = "pcs", currentQuantity, initialType = "in", onClose }: Props) {
+  const { colors, typography } = useTheme();
   const { adjustStock } = useContext(InventoryContext);
   const [type, setType] = useState<StockMovementType>(initialType);
   const [amount, setAmount] = useState("");

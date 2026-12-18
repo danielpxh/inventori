@@ -7,10 +7,12 @@ import StockAdjustModal from "../components/StockAdjustModal";
 import { Button, Card, Header, Screen, StatusBadge } from "../components/ui";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { InventoryItem, StockMovementType, stockStatus } from "../types";
-import { colors, radius, spacing, typography } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { formatNumber } from "../utils/format";
 
 export default function ScannerScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { items } = useContext(InventoryContext);
   const [code, setCode] = useState<string | null>(null);
   const [adjust, setAdjust] = useState<{ open: boolean; type: StockMovementType }>({ open: false, type: "in" });

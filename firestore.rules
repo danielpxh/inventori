@@ -3,33 +3,77 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Inventory items are private to their owner.
-    match /items/{itemId} {
-      allow read: if request.auth != null
-                  && resource.data.ownerId == request.auth.uid;
-
-      allow create: if request.auth != null
-                    && request.resource.data.ownerId == request.auth.uid;
-
-      allow update: if request.auth != null
-                    && resource.data.ownerId == request.auth.uid
-                    && request.resource.data.ownerId == request.auth.uid;
-
-      allow delete: if request.auth != null
-                    && resource.data.ownerId == request.auth.uid;
+    function signedIn() {
+      return request.auth != null;
     }
 
-    // Stock movement history, also private to its owner.
-    // Transactions are an append-only audit log: create + read only,
-    // no updates or deletes from clients.
+    function isOwnerOf(data) {
+      return signedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function validItem(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200
+          && data.quantity is int && data.quantity >= 0
+          && data.minStock is number && data.minStock >= 0
+          && data.price is number && data.price >= 0
+          && data.cost is number && data.cost >= 0;
+    }
+
+    // Inventory items are private to their owner.
+    match /items/{itemId} {
+      allow read: if isOwnerOf(resource.data);
+
+      allow create: if isOwnerOf(request.resource.data)
+                    && validItem(request.resource.data);
+
+      // Owner can never be moved to another account.
+      allow update: if isOwnerOf(resource.data)
+                    && request.resource.data.ownerId == resource.data.ownerId
+                    && validItem(request.resource.data);
+
+      allow delete: if isOwnerOf(resource.data);
+    }
+
+    // Stock movement history: an append-only audit log.
+    // Create + read only, no updates or deletes from clients.
     match /transactions/{txId} {
-      allow read: if request.auth != null
-                  && resource.data.ownerId == request.auth.uid;
+      allow read: if isOwnerOf(resource.data);
 
-      allow create: if request.auth != null
-                    && request.resource.data.ownerId == request.auth.uid;
+      allow create: if isOwnerOf(request.resource.data)
+                    && request.resource.data.type in ['in', 'out', 'adjust']
+                    && request.resource.data.change is number
+                    && request.resource.data.resultingQuantity is int
+                    && request.resource.data.resultingQuantity >= 0
+                    && request.resource.data.createdAt is string
+                    // The movement must refer to an item this user owns.
+                    && exists(/databases/$(database)/documents/items/$(request.resource.data.itemId))
+                    && get(/databases/$(database)/documents/items/$(request.resource.data.itemId)).data.ownerId == request.auth.uid;
 
-      allow update, delete: if false;
+      allow update: if false;
+
+      // Only the dev sample-data cleanup may delete history: the owner's opening-stock
+      // entries for SKU-* sample items. Real stock movements stay append-only.
+      allow delete: if isOwnerOf(resource.data)
+                    && resource.data.reason == 'Opening stock'
+                    && exists(/databases/$(database)/documents/items/$(resource.data.itemId))
+                    && get(/databases/$(database)/documents/items/$(resource.data.itemId)).data.sku.matches('SKU-.*');
+    }
+
+    // Movement totals and per-day stats, written by the stock transaction.
+    // Owner-only. Clients can write these, so they are trusted for personal use only.
+    match /stats/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+
+      match /days/{day} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Developer roles: roles/{uid} with developer: true. Users can read their own
+    // role. Only the Firebase console (admin) can create or change roles.
+    match /roles/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
     }
 
     // Everything else is denied by default.

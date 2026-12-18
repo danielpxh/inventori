@@ -20,6 +20,12 @@ import {
 import {
   subscribeToItems,
   subscribeToTransactions,
+  subscribeToMovementTotals,
+  subscribeToDayStats,
+  backfillMovementStats,
+  hasMovementTotals,
+  MovementTotals,
+  DayStats,
   addItemDb,
   updateItemDb,
   deleteItemDb,
@@ -35,6 +41,10 @@ export type StatusFilter = "all" | "low" | "out";
 interface InventoryContextProps {
   items: InventoryItem[];
   transactions: StockTransaction[];
+  /** Exact all-time movement totals (not capped by the history limit). */
+  movementTotals: MovementTotals;
+  /** Per-day movement totals for the last 31 days. */
+  dayStats: DayStats[];
   loading: boolean;
   error: string | null;
 
@@ -89,6 +99,8 @@ export const InventoryProvider = ({
   const { user } = useContext(AuthContext);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<StockTransaction[]>([]);
+  const [movementTotals, setMovementTotals] = useState<MovementTotals>({ totalIn: 0, totalOut: 0, totalMovements: 0 });
+  const [dayStats, setDayStats] = useState<DayStats[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,6 +115,8 @@ export const InventoryProvider = ({
     if (!user) {
       setItems([]);
       setTransactions([]);
+      setMovementTotals({ totalIn: 0, totalOut: 0, totalMovements: 0 });
+      setDayStats([]);
       setLoading(false);
       return;
     }
@@ -124,9 +138,20 @@ export const InventoryProvider = ({
       setTransactions,
       (err) => setError(err.message)
     );
+    const unsubTotals = subscribeToMovementTotals(user.uid, setMovementTotals, (err) => setError(err.message));
+    const since = new Date(Date.now() - 31 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const unsubDays = subscribeToDayStats(user.uid, since, setDayStats, (err) => setError(err.message));
+    // Build totals for accounts created before they were stored (runs once).
+    hasMovementTotals(user.uid)
+      .then((has) => {
+        if (!has) return backfillMovementStats(user.uid);
+      })
+      .catch((err) => setError(err.message));
     return () => {
       unsubItems();
       unsubTx();
+      unsubTotals();
+      unsubDays();
     };
   }, [user]);
 
@@ -245,15 +270,25 @@ export const InventoryProvider = ({
     [user]
   );
 
-  const getItemById = useCallback(
-    (id: string) => items.find((i) => i.id === id),
-    [items]
-  );
+  // Indexes are rebuilt once per items change, so lookups are O(1) instead of a scan.
+  const itemsById = useMemo(() => new Map(items.map((i) => [i.id ?? "", i] as const)), [items]);
+  const idsByBarcode = useMemo(() => {
+    const index = new Map<string, string[]>();
+    for (const i of items) {
+      if (!i.barcode) continue;
+      const list = index.get(i.barcode) ?? [];
+      list.push(i.id ?? "");
+      index.set(i.barcode, list);
+    }
+    return index;
+  }, [items]);
+
+  const getItemById = useCallback((id: string) => itemsById.get(id), [itemsById]);
 
   const barcodeInUse = useCallback(
     (barcode: string, exceptId?: string) =>
-      items.some((i) => i.barcode === barcode && i.id !== exceptId),
-    [items]
+      (idsByBarcode.get(barcode) ?? []).some((id) => id !== exceptId),
+    [idsByBarcode]
   );
 
   return (
@@ -261,6 +296,8 @@ export const InventoryProvider = ({
       value={{
         items,
         transactions,
+        movementTotals,
+        dayStats,
         loading,
         error,
         search,

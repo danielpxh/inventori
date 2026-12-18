@@ -2,10 +2,12 @@ import React from "react";
 import { View, Text, Pressable } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useGoogleSignIn } from "../hooks/useGoogleSignIn";
-import { colors, radius, spacing, typography } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 
 /** "or" divider, Google sign-in button and any Google error message. */
 export function GoogleSection({ label = "Continue with Google" }: { label?: string }) {
+  const { colors, typography } = useTheme();
   const g = useGoogleSignIn();
   const disabled = !g.ready || g.busy;
   return (

@@ -1,6 +1,6 @@
 // Shared UI kit: every screen is built from these so the app looks consistent
 // in light and dark mode and adapts from phone to desktop browser widths.
-import React from "react";
+import React, { useMemo } from "react";
 import {
   ActivityIndicator,
   StyleProp,
@@ -17,8 +17,11 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors, onPaletteChange, radius, shadow, spacing, typography } from "../theme";
+import { Palette, radius, shadow, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { StockStatus } from "../types";
+import { useIsWideWeb } from "../hooks/useLayout";
+import { useSettings } from "../contexts/SettingsContext";
 import { PasswordStrength } from "../utils/validators";
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -31,6 +34,7 @@ export const CONTENT_MAX_WIDTH = 1080;
 /* ------------------------------------------------------------------ */
 
 export function BrandMark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  const { colors, typography } = useTheme();
   const box = size === "lg" ? 52 : size === "md" ? 36 : 28;
   const icon = size === "lg" ? 28 : size === "md" ? 20 : 16;
   const text = size === "lg" ? 26 : size === "md" ? 18 : 16;
@@ -61,6 +65,7 @@ export function Screen({
   maxWidth?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const width: ViewStyle = { width: "100%", maxWidth, alignSelf: "center" };
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
@@ -93,9 +98,13 @@ export function Header({
   /** Shows the Inventori logo row above the page title. */
   brand?: boolean;
 }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
+  // On wide web the sidebar already shows the brand, so the in-page row is hidden.
+  const hideBrand = useIsWideWeb();
   return (
-    <View style={{ marginBottom: spacing.md }}>
-      {brand && (
+    <View style={{ marginBottom: spacing.md, paddingTop: hideBrand ? spacing.xl : 0 }}>
+      {brand && !hideBrand && (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: spacing.sm, marginBottom: spacing.md }}>
           <BrandMark size="sm" />
         </View>
@@ -114,13 +123,32 @@ export function Header({
             )}
           </View>
         </View>
-        {right && <View style={styles.headerRight}>{right}</View>}
+        <View style={[styles.headerRight, { flexDirection: "row", alignItems: "center", gap: spacing.sm }]}>
+          {right}
+          <ThemeToggle />
+        </View>
       </View>
     </View>
   );
 }
 
+/** Light/dark switch available on every screen. Flips the resolved mode. */
+export function ThemeToggle() {
+  const { resolvedMode, setThemeMode } = useSettings();
+  const next = resolvedMode === "dark" ? "light" : "dark";
+  return (
+    <IconButton
+      icon={resolvedMode === "dark" ? "white-balance-sunny" : "weather-night"}
+      onPress={() => setThemeMode(next)}
+      variant="secondary"
+      accessibilityLabel={next === "dark" ? "Switch to dark mode" : "Switch to light mode"}
+    />
+  );
+}
+
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   return (
     <View style={styles.sectionHeader}>
       <Text style={typography.heading}>{title}</Text>
@@ -138,6 +166,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
 /* ------------------------------------------------------------------ */
 
 export function Card({ children, style, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+  const styles = useStyles();
   const body = [styles.card, shadow, style];
   if (onPress) {
     return (
@@ -174,7 +203,9 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   small?: boolean;
 }) {
-  const v = buttonVariants()[variant];
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const v = buttonVariants(colors)[variant];
   const isDisabled = disabled || loading;
   return (
     <TouchableOpacity
@@ -195,8 +226,8 @@ export function Button({
   );
 }
 
-const buttonVariants = (): Record<ButtonVariant, { bg: string; fg: string; border?: string }> => ({
-  primary: { bg: colors.primary, fg: colors.white },
+const buttonVariants = (colors: Palette): Record<ButtonVariant, { bg: string; fg: string; border?: string }> => ({
+  primary: { bg: colors.primary, fg: colors.onPrimary },
   secondary: { bg: colors.surface, fg: colors.text, border: colors.border },
   danger: { bg: colors.danger, fg: colors.white },
   ghost: { bg: "transparent", fg: colors.textSecondary },
@@ -218,9 +249,11 @@ export function IconButton({
   size?: number;
   accessibilityLabel?: string;
 }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   const bg =
     variant === "primary" ? colors.primary : variant === "soft" ? colors.primarySoft : variant === "danger" ? colors.dangerSoft : variant === "ghost" ? "transparent" : colors.surface;
-  const fg = color ?? (variant === "primary" ? colors.white : variant === "danger" ? colors.danger : variant === "soft" ? colors.primary : colors.textSecondary);
+  const fg = color ?? (variant === "primary" ? colors.onPrimary : variant === "danger" ? colors.danger : variant === "soft" ? colors.primary : colors.textSecondary);
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -234,6 +267,8 @@ export function IconButton({
 }
 
 export function Chip({ label, active, onPress, icon, tone = "primary" }: { label: string; active?: boolean; onPress: () => void; icon?: IconName; tone?: "primary" | "warning" | "danger" }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   const activeBg = tone === "warning" ? colors.warning : tone === "danger" ? colors.danger : colors.primary;
   return (
     <TouchableOpacity
@@ -241,13 +276,15 @@ export function Chip({ label, active, onPress, icon, tone = "primary" }: { label
       activeOpacity={0.8}
       style={[styles.chip, active ? { backgroundColor: activeBg, borderColor: activeBg } : { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
-      {icon && <MaterialCommunityIcons name={icon} size={14} color={active ? colors.white : colors.textSecondary} style={{ marginRight: 4 }} />}
-      <Text style={{ fontSize: 13, fontWeight: "600", color: active ? colors.white : colors.textSecondary }}>{label}</Text>
+      {icon && <MaterialCommunityIcons name={icon} size={14} color={active ? colors.onPrimary : colors.textSecondary} style={{ marginRight: 4 }} />}
+      <Text style={{ fontSize: 13, fontWeight: "600", color: active ? colors.onPrimary : colors.textSecondary }}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (v: T) => void }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   return (
     <View style={styles.segmented}>
       {options.map((o) => {
@@ -281,6 +318,8 @@ export function Field({
   /** When true, renders a show/hide toggle. */
   secureTextEntry?: boolean;
 }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   const [focused, setFocused] = React.useState(false);
   const [visible, setVisible] = React.useState(false);
   const borderColor = error ? colors.danger : focused ? colors.primary : colors.border;
@@ -317,6 +356,7 @@ export function Field({
 
 /** Four-segment password strength bar. */
 export function PasswordMeter({ strength, visible }: { strength: PasswordStrength; visible: boolean }) {
+  const { colors, typography } = useTheme();
   if (!visible) return null;
   const c = colors[strength.color] as string;
   return (
@@ -335,14 +375,16 @@ export function PasswordMeter({ strength, visible }: { strength: PasswordStrengt
 /* Data display                                                        */
 /* ------------------------------------------------------------------ */
 
-const statusMeta = (): Record<StockStatus, { label: string; fg: string; bg: string; icon: IconName }> => ({
+const statusMeta = (colors: Palette): Record<StockStatus, { label: string; fg: string; bg: string; icon: IconName }> => ({
   ok: { label: "In stock", fg: colors.success, bg: colors.successSoft, icon: "check-circle" },
   low: { label: "Low stock", fg: colors.warning, bg: colors.warningSoft, icon: "alert-circle" },
   out: { label: "Out of stock", fg: colors.danger, bg: colors.dangerSoft, icon: "close-circle" },
 });
 
 export function StatusBadge({ status }: { status: StockStatus }) {
-  const m = statusMeta()[status];
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const m = statusMeta(colors)[status];
   return (
     <View style={[styles.badge, { backgroundColor: m.bg }]}>
       <MaterialCommunityIcons name={m.icon} size={13} color={m.fg} />
@@ -352,6 +394,8 @@ export function StatusBadge({ status }: { status: StockStatus }) {
 }
 
 export function Badge({ label, fg, bg }: { label: string; fg?: string; bg?: string }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   return (
     <View style={[styles.badge, { backgroundColor: bg ?? colors.primarySoft }]}>
       <Text style={{ color: fg ?? colors.primary, fontSize: 12, fontWeight: "600" }}>{label}</Text>
@@ -372,6 +416,8 @@ export function StatTile({
   tone?: "primary" | "success" | "warning" | "danger" | "info";
   onPress?: () => void;
 }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   const map = {
     primary: { fg: colors.primary, bg: colors.primarySoft },
     success: { fg: colors.success, bg: colors.successSoft },
@@ -396,6 +442,7 @@ export function StatTile({
 
 /** Responsive grid: tiles wrap to as many columns as fit (1 on phones, up to 4 on desktop). */
 export function Grid({ children, minWidth = 160 }: { children: React.ReactNode; minWidth?: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.grid}>
       {React.Children.map(children, (c) => (c ? <View style={{ minWidth, flexGrow: 1, flexBasis: minWidth }}>{c}</View> : null))}
@@ -404,6 +451,8 @@ export function Grid({ children, minWidth = 160 }: { children: React.ReactNode; 
 }
 
 export function StockBar({ quantity, minStock, height = 6 }: { quantity: number; minStock: number; height?: number }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   const target = Math.max(minStock * 3, quantity, 1);
   const pct = Math.min(100, (quantity / target) * 100);
   const color = quantity <= 0 ? colors.danger : minStock > 0 && quantity <= minStock ? colors.warning : colors.success;
@@ -425,6 +474,8 @@ export function EmptyState({
   message?: string;
   action?: { label: string; onPress: () => void; icon?: IconName };
 }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
@@ -438,6 +489,8 @@ export function EmptyState({
 }
 
 export function KeyValue({ label, value, mono, last }: { label: string; value: string; mono?: boolean; last?: boolean }) {
+  const styles = useStyles();
+  const { colors, typography } = useTheme();
   return (
     <View style={[styles.kv, !last && styles.kvBorder]}>
       <Text style={typography.caption}>{label}</Text>
@@ -455,6 +508,7 @@ export function KeyValue({ label, value, mono, last }: { label: string; value: s
 }
 
 export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
+  const { colors, typography } = useTheme();
   return <View style={[{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }, style]} />;
 }
 
@@ -462,7 +516,7 @@ export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
 /* Styles: rebuilt whenever the palette changes                        */
 /* ------------------------------------------------------------------ */
 
-const makeStyles = () =>
+const makeStyles = (colors: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -495,9 +549,8 @@ const makeStyles = () =>
     kvBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   });
 
-// Live binding: components read `styles` at render time, so rebuilding it on a
-// theme change updates every screen on its next render.
-export let styles = makeStyles();
-onPaletteChange(() => {
-  styles = makeStyles();
-});
+/** Styles for the current theme. Rebuilt only when the palette changes. */
+export function useStyles() {
+  const { colors } = useTheme();
+  return useMemo(() => makeStyles(colors), [colors]);
+}

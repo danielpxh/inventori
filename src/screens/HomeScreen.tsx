@@ -7,12 +7,14 @@ import { InventoryContext } from "../contexts/InventoryContext";
 import { useSettings } from "../contexts/SettingsContext";
 import { Card, EmptyState, Grid, Header, IconButton, Screen, SectionHeader, StatTile, StatusBadge, StockBar, Divider } from "../components/ui";
 import { MovementRow } from "../components/MovementRow";
-import { colors, radius, spacing } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { stockStatus } from "../types";
 import { formatNumber } from "../utils/format";
 import { splitName } from "../utils/validators";
 
 export default function HomeScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { user } = useContext(AuthContext);
   const { stats, items, transactions, lowStockItems, outOfStockItems, loading } = useContext(InventoryContext);
   const { money } = useSettings();
@@ -35,9 +37,9 @@ export default function HomeScreen({ navigation }: any) {
       />
 
       {/* Hero stock value */}
-      <Card style={{ backgroundColor: colors.primary, borderColor: colors.primary }}>
-        <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, fontWeight: "600" }}>Total stock value</Text>
-        <Text style={{ color: colors.white, fontSize: 34, fontWeight: "800", marginTop: 4 }}>{money(stats.totalValue)}</Text>
+      <Card style={{ backgroundColor: colors.heroBg, borderColor: colors.heroBorder }}>
+        <Text style={{ color: colors.heroText, opacity: 0.75, fontSize: 13, fontWeight: "600" }}>Total stock value</Text>
+        <Text style={{ color: colors.heroText, fontSize: 34, fontWeight: "800", marginTop: 4 }}>{money(stats.totalValue)}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: spacing.md, gap: spacing.sm }}>
           <HeroPill label="Units" value={formatNumber(stats.totalUnits)} />
           <HeroPill label="Cost" value={money(stats.totalCost)} />
@@ -125,10 +127,11 @@ export default function HomeScreen({ navigation }: any) {
 }
 
 function HeroPill({ label, value }: { label: string; value: string }) {
+  const { colors, typography } = useTheme();
   return (
-    <View style={{ minWidth: 110, flexGrow: 1, backgroundColor: "rgba(255,255,255,0.16)", borderRadius: radius.md, padding: spacing.sm }}>
-      <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: "600" }}>{label}</Text>
-      <Text style={{ color: colors.white, fontWeight: "700", fontSize: 14, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+    <View style={{ minWidth: 110, flexGrow: 1, backgroundColor: colors.heroOverlay, borderRadius: radius.md, padding: spacing.sm }}>
+      <Text style={{ color: colors.heroText, opacity: 0.75, fontSize: 11, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: colors.heroText, fontWeight: "700", fontSize: 14, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
     </View>
@@ -136,6 +139,7 @@ function HeroPill({ label, value }: { label: string; value: string }) {
 }
 
 function QuickAction({ icon, label, onPress }: { icon: any; label: string; onPress: () => void }) {
+  const { colors, typography } = useTheme();
   return (
     <TouchableOpacity
       onPress={onPress}

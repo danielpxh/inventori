@@ -4,34 +4,41 @@ import { View, Text, ScrollView, Share, Alert, TouchableOpacity } from "react-na
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { useSettings } from "../contexts/SettingsContext";
+import { TRANSACTION_HISTORY_LIMIT } from "../services/itemService";
 import { Button, Card, EmptyState, Header, KeyValue, Screen, SectionHeader, Segmented, StatTile } from "../components/ui";
-import { colors, radius, spacing, typography } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { formatNumber, itemsToCsv, transactionsToCsv } from "../utils/format";
 
 type Period = "7" | "30" | "all";
 
-const PALETTE = ["#4F46E5", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#64748B"];
+const PALETTE = ["#4D6B2F", "#A3A894", "#3D7A3A", "#B7791F", "#B42318", "#6B5B2E", "#8FAE66", "#6F7663"];
 
 export default function ReportsScreen({ navigation }: any) {
-  const { items, transactions, stats } = useContext(InventoryContext);
+  const { colors, typography } = useTheme();
+  const { items, transactions, movementTotals, dayStats, stats } = useContext(InventoryContext);
   const { money } = useSettings();
   const [period, setPeriod] = useState<Period>("30");
 
-  const periodTx = useMemo(() => {
-    if (period === "all") return transactions;
-    const since = Date.now() - Number(period) * 24 * 3600 * 1000;
-    return transactions.filter((t) => new Date(t.createdAt).getTime() >= since);
-  }, [transactions, period]);
-
+  // Period totals come from stored per-day stats (exact); "all time" from the stored totals.
   const movement = useMemo(() => {
+    if (period === "all") {
+      const { totalIn, totalOut, totalMovements } = movementTotals;
+      return { inUnits: totalIn, outUnits: totalOut, count: totalMovements, net: totalIn - totalOut };
+    }
+    const days = Number(period);
+    const cutoff = new Date(Date.now() - (days - 1) * 24 * 3600 * 1000).toISOString().slice(0, 10);
     let inUnits = 0;
     let outUnits = 0;
-    for (const t of periodTx) {
-      if (t.change > 0) inUnits += t.change;
-      else outUnits += -t.change;
+    let count = 0;
+    for (const d of dayStats) {
+      if (d.day < cutoff) continue;
+      inUnits += d.in;
+      outUnits += d.out;
+      count += d.movements;
     }
-    return { inUnits, outUnits, count: periodTx.length, net: inUnits - outUnits };
-  }, [periodTx]);
+    return { inUnits, outUnits, count, net: inUnits - outUnits };
+  }, [period, movementTotals, dayStats]);
 
   const byCategory = useMemo(() => {
     const map = new Map<string, { value: number; units: number; count: number }>();
@@ -64,8 +71,12 @@ export default function ReportsScreen({ navigation }: any) {
     await Share.share({ title: "inventory.csv", message: itemsToCsv(items) }).catch(() => Alert.alert("Export failed"));
   };
   const exportMovements = async () => {
-    if (periodTx.length === 0) return Alert.alert("Nothing to export", "No movements in this period.");
-    await Share.share({ title: "movements.csv", message: transactionsToCsv(periodTx) }).catch(() => Alert.alert("Export failed"));
+    const list = period === "all" ? transactions : transactions.filter((t) => new Date(t.createdAt).getTime() >= Date.now() - Number(period) * 24 * 3600 * 1000);
+    if (list.length === 0) return Alert.alert("Nothing to export", "No movements in this period.");
+    if (transactions.length >= TRANSACTION_HISTORY_LIMIT) {
+      Alert.alert("Partial export", "The export includes the latest " + TRANSACTION_HISTORY_LIMIT + " movements only.");
+    }
+    await Share.share({ title: "movements.csv", message: transactionsToCsv(list) }).catch(() => Alert.alert("Export failed"));
   };
 
   return (

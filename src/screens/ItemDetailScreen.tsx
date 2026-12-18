@@ -6,12 +6,14 @@ import { useSettings } from "../contexts/SettingsContext";
 import StockAdjustModal from "../components/StockAdjustModal";
 import { MovementRow } from "../components/MovementRow";
 import { Button, Card, EmptyState, Header, KeyValue, Screen, SectionHeader, StatusBadge, StockBar, Badge } from "../components/ui";
-import { colors, radius, spacing, typography } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { StockMovementType, StockTransaction, stockStatus, suggestedReorder } from "../types";
 import { formatDate, formatNumber } from "../utils/format";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 export default function ItemDetailScreen({ route, navigation }: any) {
+  const { colors, typography } = useTheme();
   const { id } = route.params;
   const { getItemById, deleteItem, subscribeHistory } = useContext(InventoryContext);
   const { money } = useSettings();
@@ -165,6 +167,7 @@ export default function ItemDetailScreen({ route, navigation }: any) {
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
+  const { colors, typography } = useTheme();
   return (
     <View style={{ flex: 1, padding: spacing.md }}>
       <Text style={typography.caption} numberOfLines={1}>{label}</Text>
@@ -188,6 +191,7 @@ function ActionButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const { colors, typography } = useTheme();
   const fg = tone === "success" ? colors.success : tone === "danger" ? colors.danger : colors.info;
   const bg = tone === "success" ? colors.successSoft : tone === "danger" ? colors.dangerSoft : colors.infoSoft;
   return (

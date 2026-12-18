@@ -5,10 +5,12 @@ import { InventoryContext } from "../contexts/InventoryContext";
 import ItemCard from "../components/ItemCard";
 import SearchSortBar from "../components/SearchSortBar";
 import { EmptyState, Header, IconButton, Screen, Card } from "../components/ui";
-import { colors, spacing } from "../theme";
+import { spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { itemsToCsv } from "../utils/format";
 
 export default function InventoryListScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { items, visibleItems, loading, error, search, categoryFilter, statusFilter, setSearch, setCategoryFilter, setStatusFilter } = useContext(InventoryContext);
 
   const filtersActive = search.trim() !== "" || categoryFilter !== null || statusFilter !== "all";

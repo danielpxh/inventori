@@ -5,11 +5,13 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { useSettings } from "../contexts/SettingsContext";
 import { Button, Card, EmptyState, Header, Screen, StatusBadge, StockBar, Divider } from "../components/ui";
-import { colors, radius, spacing, typography } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { suggestedReorder, stockStatus } from "../types";
 import { formatNumber, reorderToCsv } from "../utils/format";
 
 export default function AlertsScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { outOfStockItems, lowStockItems } = useContext(InventoryContext);
   const { money } = useSettings();
 
@@ -101,6 +103,7 @@ export default function AlertsScreen({ navigation }: any) {
 }
 
 function Summary({ label, value, color }: { label: string; value: string; color: string }) {
+  const { colors, typography } = useTheme();
   return (
     <View style={{ flex: 1, padding: spacing.md }}>
       <Text style={typography.caption} numberOfLines={1}>{label}</Text>

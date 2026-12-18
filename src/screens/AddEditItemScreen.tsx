@@ -4,7 +4,8 @@ import { View, Text, ScrollView, Alert, KeyboardAvoidingView, Platform, Touchabl
 import { InventoryContext } from "../contexts/InventoryContext";
 import { useSettings } from "../contexts/SettingsContext";
 import { Button, Card, Chip, Field, Header, Screen, Segmented } from "../components/ui";
-import { colors, radius, spacing, typography } from "../theme";
+import { Palette, radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { InventoryItem, UNIT_OPTIONS } from "../types";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { formatNumber } from "../utils/format";
@@ -60,9 +61,10 @@ const fromItem = (i: InventoryItem): FormState => ({
 const toNumber = (v: string) => (v.trim() === "" ? 0 : Number(v));
 
 export default function AddEditItemScreen({ route, navigation }: any) {
+  const { colors, typography } = useTheme();
   const { id, barcode, duplicateOf } = route.params || {};
   const { getItemById, addItem, updateItem, categories, suppliers, barcodeInUse } = useContext(InventoryContext);
-  const { currencySymbol } = useSettings();
+  const { baseCode } = useSettings(); // prices are entered in the base currency (USD)
 
   const existing = id ? getItemById(id) : undefined;
   const source = duplicateOf ? getItemById(duplicateOf) : undefined;
@@ -175,7 +177,7 @@ export default function AddEditItemScreen({ route, navigation }: any) {
           </FormSection>
 
           <FormSection icon="cube-outline" title="Stock">
-            <Text style={fieldLabelStyle()}>Unit of measure</Text>
+            <Text style={fieldLabelStyle(colors)}>Unit of measure</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: spacing.md }}>
               {UNIT_OPTIONS.map((u) => (
                 <Chip key={u} label={u} active={form.unit === u} onPress={() => set("unit")(u)} />
@@ -195,20 +197,20 @@ export default function AddEditItemScreen({ route, navigation }: any) {
           <FormSection icon="cash-multiple" title="Pricing">
             <View style={{ flexDirection: "row" }}>
               <View style={{ flex: 1, marginRight: spacing.sm }}>
-                <Field label={`Selling price (${currencySymbol})`} keyboardType="decimal-pad" value={form.price} onChangeText={set("price")} error={errors.price} />
+                <Field label={`Selling price (${baseCode})`} keyboardType="decimal-pad" value={form.price} onChangeText={set("price")} error={errors.price} />
               </View>
               <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                <Field label={`Unit cost (${currencySymbol})`} keyboardType="decimal-pad" value={form.cost} onChangeText={set("cost")} error={errors.cost} />
+                <Field label={`Unit cost (${baseCode})`} keyboardType="decimal-pad" value={form.cost} onChangeText={set("cost")} error={errors.cost} />
               </View>
             </View>
             <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: colors.border }}>
               <View>
                 <Text style={typography.caption}>Price</Text>
-                <Text style={{ fontWeight: "700", color: colors.text }}>{currencySymbol}{formatNumber(toNumber(form.price))}</Text>
+                <Text style={{ fontWeight: "700", color: colors.text }}>${formatNumber(toNumber(form.price))}</Text>
               </View>
               <View>
                 <Text style={typography.caption}>Cost</Text>
-                <Text style={{ fontWeight: "700", color: colors.text }}>{currencySymbol}{formatNumber(toNumber(form.cost))}</Text>
+                <Text style={{ fontWeight: "700", color: colors.text }}>${formatNumber(toNumber(form.cost))}</Text>
               </View>
               <View style={{ alignItems: "flex-end" }}>
                 <Text style={typography.caption}>Margin</Text>
@@ -231,9 +233,10 @@ export default function AddEditItemScreen({ route, navigation }: any) {
   );
 }
 
-const fieldLabelStyle = () => ({ fontSize: 13, fontWeight: "600" as const, color: colors.textSecondary, marginBottom: 6 });
+const fieldLabelStyle = (colors: Palette) => ({ fontSize: 13, fontWeight: "600" as const, color: colors.textSecondary, marginBottom: 6 });
 
 function FormSection({ icon, title, children }: { icon: any; title: string; children: React.ReactNode }) {
+  const { colors, typography } = useTheme();
   return (
     <Card style={{ marginBottom: spacing.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", marginBottom: spacing.md }}>

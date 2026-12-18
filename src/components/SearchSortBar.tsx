@@ -5,7 +5,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { SortKey } from "../types";
 import { Chip, IconButton } from "./ui";
-import { colors, radius, shadow, spacing, typography } from "../theme";
+import { radius, shadow, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "name", label: "Name" },
@@ -15,6 +16,7 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 ];
 
 export default function SearchSortBar({ count }: { count: number }) {
+  const { colors, typography } = useTheme();
   const {
     search,
     setSearch,

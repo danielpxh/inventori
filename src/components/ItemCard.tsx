@@ -5,7 +5,8 @@ import { InventoryItem, stockStatus } from "../types";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { useSettings } from "../contexts/SettingsContext";
 import { StatusBadge, StockBar } from "./ui";
-import { colors, radius, shadow, spacing } from "../theme";
+import { radius, shadow, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { formatNumber } from "../utils/format";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 
 /** Inventory list row: name, meta, stock level and one-tap +1 / −1 quick adjust. */
 export default function ItemCard({ item, onPress }: Props) {
+  const { colors, typography } = useTheme();
   const { adjustStock } = useContext(InventoryContext);
   const { money } = useSettings();
   const status = stockStatus(item);
@@ -99,6 +101,7 @@ function QuickButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const { colors, typography } = useTheme();
   return (
     <TouchableOpacity
       onPress={(e) => {

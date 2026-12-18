@@ -5,7 +5,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { MovementRow } from "../components/MovementRow";
 import { Card, Chip, EmptyState, Header, IconButton, Screen, StatTile } from "../components/ui";
-import { colors, spacing } from "../theme";
+import { spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { StockMovementType, StockTransaction } from "../types";
 import { formatNumber, transactionsToCsv } from "../utils/format";
 
@@ -19,6 +20,7 @@ const FILTERS: { value: TypeFilter; label: string }[] = [
 ];
 
 export default function ActivityScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { transactions } = useContext(InventoryContext);
   const [filter, setFilter] = useState<TypeFilter>("all");
   const [query, setQuery] = useState("");

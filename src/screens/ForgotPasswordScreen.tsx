@@ -3,11 +3,13 @@ import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollVie
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { AuthContext } from "../contexts/AuthContext";
 import { Button, Field, Screen } from "../components/ui";
-import { colors, radius, spacing, typography } from "../theme";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { isValidEmail } from "../utils/validators";
 import { AuthHero } from "./AuthHero";
 
 export default function ForgotPasswordScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
   const { resetPassword } = useContext(AuthContext);
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | undefined>();
