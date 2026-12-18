@@ -183,6 +183,28 @@ export const addItemsWithOpeningStock = async (items: NewInventoryItem[], ownerI
 };
 
 /**
+ * Full backup: every product and every movement for the owner, not just the recent history.
+ * Two queries, so the cost does not grow per item.
+ */
+export const fetchFullBackup = async (ownerId: string): Promise<{
+  version: number;
+  exportedAt: string;
+  items: InventoryItem[];
+  transactions: StockTransaction[];
+}> => {
+  const [itemSnap, txSnap] = await Promise.all([
+    getDocs(query(itemsRef, where("ownerId", "==", ownerId))),
+    getDocs(query(txRef, where("ownerId", "==", ownerId), orderBy("createdAt", "asc"))),
+  ]);
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    items: itemSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as InventoryItem),
+    transactions: txSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as StockTransaction),
+  };
+};
+
+/**
  * Dev only: remove the sample items (SKU-*) and their opening-stock movements,
  * and take those amounts back out of the totals and daily stats.
  * Movements are deleted before items because the delete rule checks the item still exists.
@@ -275,7 +297,9 @@ export const applyStockMovement = async (
   ownerId: string,
   type: StockMovementType,
   change: number,
-  reason?: string
+  reason?: string,
+  unitCost?: number,
+  actorId?: string
 ): Promise<number> => {
   const itemDoc = doc(db, "items", itemId);
   const now = new Date().toISOString();
@@ -294,11 +318,21 @@ export const applyStockMovement = async (
     const daySnap = await tx.get(dayRef);
 
     const current = (snap.data().quantity as number) ?? 0;
+    const currentCost = (snap.data().cost as number) ?? 0;
     const next = current + change;
     if (next < 0) {
       throw new Error("Not enough stock for this movement.");
     }
-    tx.update(itemDoc, { quantity: next, lastUpdated: now });
+
+    // Receipts with a unit cost move the item to the weighted average cost.
+    // Issues and counts keep the current average.
+    let nextCost = currentCost;
+    if (change > 0 && unitCost !== undefined && Number.isFinite(unitCost) && unitCost >= 0) {
+      nextCost = next > 0 ? Math.round(((current * currentCost + change * unitCost) / next) * 100) / 100 : unitCost;
+      tx.update(itemDoc, { quantity: next, cost: nextCost, lastUpdated: now });
+    } else {
+      tx.update(itemDoc, { quantity: next, lastUpdated: now });
+    }
 
     const newTx = doc(txRef);
     const transaction: StockTransaction = {
@@ -310,6 +344,8 @@ export const applyStockMovement = async (
       resultingQuantity: next,
       reason: reason ?? "",
       createdAt: now,
+      ...(unitCost !== undefined && change > 0 ? { unitCost, costAfter: nextCost } : {}),
+      ...(actorId ? { actorId } : {}),
     };
     tx.set(newTx, transaction);
 

@@ -7,8 +7,24 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isOwnerOf(data) {
-      return signedIn() && data.ownerId == request.auth.uid;
+    // Workspace id = the owner's uid. The owner always has full access.
+    // A member (memberships/{uid}) can read the workspace; staff can also write.
+    function isMemberOf(ws) {
+      return signedIn()
+          && exists(/databases/$(database)/documents/memberships/$(request.auth.uid))
+          && get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.workspaceId == ws;
+    }
+
+    function memberRole() {
+      return get(/databases/$(database)/documents/memberships/$(request.auth.uid)).data.role;
+    }
+
+    function canRead(ws) {
+      return signedIn() && (request.auth.uid == ws || isMemberOf(ws));
+    }
+
+    function canWrite(ws) {
+      return signedIn() && (request.auth.uid == ws || (isMemberOf(ws) && memberRole() == 'staff'));
     }
 
     function validItem(data) {
@@ -19,54 +35,67 @@ service cloud.firestore {
           && data.cost is number && data.cost >= 0;
     }
 
-    // Inventory items are private to their owner.
+    // Inventory items belong to a workspace (ownerId) and are shared with its members.
     match /items/{itemId} {
-      allow read: if isOwnerOf(resource.data);
+      allow read: if canRead(resource.data.ownerId);
 
-      allow create: if isOwnerOf(request.resource.data)
+      allow create: if canWrite(request.resource.data.ownerId)
                     && validItem(request.resource.data);
 
-      // Owner can never be moved to another account.
-      allow update: if isOwnerOf(resource.data)
+      // The workspace can never be changed on an existing item.
+      allow update: if canWrite(resource.data.ownerId)
                     && request.resource.data.ownerId == resource.data.ownerId
                     && validItem(request.resource.data);
 
-      allow delete: if isOwnerOf(resource.data);
+      allow delete: if canWrite(resource.data.ownerId);
     }
 
-    // Stock movement history: an append-only audit log.
-    // Create + read only, no updates or deletes from clients.
+    // Stock movement history: append-only, except the dev sample-data cleanup.
     match /transactions/{txId} {
-      allow read: if isOwnerOf(resource.data);
+      allow read: if canRead(resource.data.ownerId);
 
-      allow create: if isOwnerOf(request.resource.data)
+      allow create: if canWrite(request.resource.data.ownerId)
                     && request.resource.data.type in ['in', 'out', 'adjust']
                     && request.resource.data.change is number
                     && request.resource.data.resultingQuantity is int
                     && request.resource.data.resultingQuantity >= 0
                     && request.resource.data.createdAt is string
-                    // The movement must refer to an item this user owns.
+                    // The movement must refer to an item in the same workspace.
                     && exists(/databases/$(database)/documents/items/$(request.resource.data.itemId))
-                    && get(/databases/$(database)/documents/items/$(request.resource.data.itemId)).data.ownerId == request.auth.uid;
+                    && get(/databases/$(database)/documents/items/$(request.resource.data.itemId)).data.ownerId == request.resource.data.ownerId;
 
       allow update: if false;
 
-      // Only the dev sample-data cleanup may delete history: the owner's opening-stock
-      // entries for SKU-* sample items. Real stock movements stay append-only.
-      allow delete: if isOwnerOf(resource.data)
+      // Only the dev sample-data cleanup may delete history: opening-stock entries for SKU-* items.
+      allow delete: if canWrite(resource.data.ownerId)
                     && resource.data.reason == 'Opening stock'
                     && exists(/databases/$(database)/documents/items/$(resource.data.itemId))
                     && get(/databases/$(database)/documents/items/$(resource.data.itemId)).data.sku.matches('SKU-.*');
     }
 
-    // Movement totals and per-day stats, written by the stock transaction.
-    // Owner-only. Clients can write these, so they are trusted for personal use only.
+    // Movement totals and per-day stats for a workspace.
     match /stats/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read: if canRead(uid);
+      allow write: if canWrite(uid);
 
       match /days/{day} {
-        allow read, write: if signedIn() && request.auth.uid == uid;
+        allow read: if canRead(uid);
+        allow write: if canWrite(uid);
       }
+    }
+
+    // Membership: which workspace a user belongs to, and their role.
+    // Only the workspace owner can add, change or remove members.
+    match /memberships/{memberUid} {
+      allow read: if signedIn()
+                  && (request.auth.uid == memberUid || resource.data.workspaceId == request.auth.uid);
+
+      allow create, update: if signedIn()
+                            && memberUid != request.auth.uid
+                            && request.resource.data.workspaceId == request.auth.uid
+                            && request.resource.data.role in ['staff', 'viewer'];
+
+      allow delete: if signedIn() && resource.data.workspaceId == request.auth.uid;
     }
 
     // Developer roles: roles/{uid} with developer: true. Users can read their own

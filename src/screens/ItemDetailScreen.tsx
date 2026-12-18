@@ -15,7 +15,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 export default function ItemDetailScreen({ route, navigation }: any) {
   const { colors, typography } = useTheme();
   const { id } = route.params;
-  const { getItemById, deleteItem, subscribeHistory } = useContext(InventoryContext);
+  const { getItemById, deleteItem, subscribeHistory, canEdit } = useContext(InventoryContext);
   const { money } = useSettings();
   const [history, setHistory] = useState<StockTransaction[]>([]);
   const [adjust, setAdjust] = useState<{ open: boolean; type: StockMovementType }>({ open: false, type: "in" });
@@ -75,9 +75,11 @@ export default function ItemDetailScreen({ route, navigation }: any) {
         subtitle={[item.category, item.sku].filter(Boolean).join(" · ") || undefined}
         onBack={() => navigation.goBack()}
         right={
-          <TouchableOpacity onPress={() => navigation.navigate("AddEditItem", { id })} style={{ paddingHorizontal: 12, height: 36, borderRadius: radius.md, backgroundColor: colors.primarySoft, justifyContent: "center" }}>
-            <Text style={{ color: colors.primary, fontWeight: "700" }}>Edit</Text>
-          </TouchableOpacity>
+          canEdit ? (
+            <TouchableOpacity onPress={() => navigation.navigate("AddEditItem", { id })} style={{ paddingHorizontal: 12, height: 36, borderRadius: radius.md, backgroundColor: colors.primarySoft, justifyContent: "center" }}>
+              <Text style={{ color: colors.primary, fontWeight: "700" }}>Edit</Text>
+            </TouchableOpacity>
+          ) : undefined
         }
       />
 
@@ -149,8 +151,8 @@ export default function ItemDetailScreen({ route, navigation }: any) {
 
       {/* Danger zone */}
       <View style={{ marginTop: spacing.xl, gap: 10 }}>
-        <Button label="Duplicate product" icon="content-copy" variant="secondary" onPress={() => navigation.navigate("AddEditItem", { duplicateOf: id })} />
-        <Button label="Delete product" icon="trash-can-outline" variant="danger" onPress={handleDelete} loading={busyDelete} />
+        {canEdit && <Button label="Duplicate product" icon="content-copy" variant="secondary" onPress={() => navigation.navigate("AddEditItem", { duplicateOf: id })} />}
+        {canEdit && <Button label="Delete product" icon="trash-can-outline" variant="danger" onPress={handleDelete} loading={busyDelete} />}
       </View>
 
       <StockAdjustModal

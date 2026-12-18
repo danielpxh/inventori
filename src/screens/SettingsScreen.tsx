@@ -2,6 +2,7 @@
 import React, { useCallback, useContext, useEffect, useState } from "react";
 import { Toast, ToastKind } from "../components/Toast";
 import { subscribeToIsDeveloper } from "../services/roles";
+import { MemberRow, roleLabel, removeMember, setMember, subscribeToMembers } from "../services/workspace";
 import { View, Text, TextInput, TouchableOpacity, Alert, Platform } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { AuthContext } from "../contexts/AuthContext";
@@ -11,8 +12,10 @@ import { BrandMark, Button, Card, Header, KeyValue, Screen, SectionHeader, Segme
 import { radius, spacing } from "../theme";
 import { useTheme } from "../theme/useTheme";
 import { formatNumber } from "../utils/format";
-import { addItemsWithOpeningStock, removeSampleItems } from "../services/itemService";
-import { downloadJson, itemsToJson, parseItemsJson, pickJsonFile } from "../utils/itemFiles";
+import { addItemsWithOpeningStock, fetchFullBackup, removeSampleItems } from "../services/itemService";
+import { downloadJson, itemsToJson, parseImportText, parseItemsJson, pickImportFile } from "../utils/itemFiles";
+import type { NewInventoryItem } from "../types";
+import { printLabels } from "../utils/labels";
 import sampleItemsFile from "../../sample-data/items.json";
 import { splitName } from "../utils/validators";
 import { effectiveRate } from "../services/exchangeRates";
@@ -32,10 +35,44 @@ const timeAgo = (ms: number): string => {
 export default function SettingsScreen({ navigation }: any) {
   const { colors, typography } = useTheme();
   const { user, logout } = useContext(AuthContext);
-  const { items, transactions } = useContext(InventoryContext);
+  const { items, transactions, workspaceId, workspaceRole } = useContext(InventoryContext);
+  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [memberId, setMemberId] = useState("");
+  const [teamStatus, setTeamStatus] = useState("");
+  const isWorkspaceOwner = workspaceRole === "owner";
+
+  // Owners see the members of their workspace.
+  useEffect(() => {
+    if (!user?.uid || !isWorkspaceOwner) return;
+    return subscribeToMembers(user.uid, setMembers);
+  }, [user?.uid, isWorkspaceOwner]);
+
+  const addMemberAction = async (role: "staff" | "viewer") => {
+    const id = memberId.trim();
+    if (!user?.uid) return;
+    if (!id) return setTeamStatus("Paste the member's ID first.");
+    if (id === user.uid) return setTeamStatus("That is your own ID.");
+    try {
+      await setMember(user.uid, id, role);
+      setMemberId("");
+      setTeamStatus(`Added as ${role}.`);
+    } catch (e: any) {
+      setTeamStatus(`Could not add member: ${e?.message ?? "unknown error"}`);
+    }
+  };
+
+  const removeMemberAction = async (uid: string) => {
+    try {
+      await removeMember(uid);
+      setTeamStatus("Member removed.");
+    } catch (e: any) {
+      setTeamStatus(`Could not remove member: ${e?.message ?? "unknown error"}`);
+    }
+  };
   const { baseCode, currencyCode, setCurrencyCode, rate, rateSource, liveRates, manualRates, setManualRate, refreshRates, themeMode, setThemeMode } = useSettings();
   const [manualDraft, setManualDraft] = useState("");
   const [convertAmount, setConvertAmount] = useState("100");
+  const [pendingImport, setPendingImport] = useState<{ name: string; items: NewInventoryItem[]; skipped: number } | null>(null);
   const [rateStatus, setRateStatus] = useState("");
   const [ratesBusy, setRatesBusy] = useState(false);
   const [seedStatus, setSeedStatus] = useState("");
@@ -246,6 +283,82 @@ export default function SettingsScreen({ navigation }: any) {
         })}
       </Card>
 
+      {/* Team */}
+      <SectionHeader title="Team" />
+      <Card>
+        {isWorkspaceOwner ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text style={typography.body}>Your ID. Share it with a staff member so they can be added:</Text>
+            <Text selectable style={[typography.caption, { color: colors.text }]}>{user?.uid}</Text>
+            <TextInput
+              value={memberId}
+              onChangeText={setMemberId}
+              placeholder="Member's ID"
+              placeholderTextColor={colors.faint}
+              autoCapitalize="none"
+              style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, color: colors.text, backgroundColor: colors.surfaceAlt }}
+            />
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button label="Add as staff" variant="secondary" onPress={() => addMemberAction("staff")} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label="Add as viewer" variant="secondary" onPress={() => addMemberAction("viewer")} />
+              </View>
+            </View>
+            {members.length === 0 && <Text style={typography.caption}>No members yet.</Text>}
+            {members.map((m) => (
+              <View key={m.uid} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[typography.caption, { color: colors.text }]} numberOfLines={1}>{m.uid}</Text>
+                  <Text style={typography.caption}>{roleLabel(m.role)}</Text>
+                </View>
+                <Button label="Remove" variant="ghost" onPress={() => removeMemberAction(m.uid)} />
+              </View>
+            ))}
+            {!!teamStatus && <Text style={typography.caption}>{teamStatus}</Text>}
+          </View>
+        ) : (
+          <Text style={typography.body}>
+            You are on a team workspace as {roleLabel(workspaceRole)}. Ask the owner if you need different access.
+          </Text>
+        )}
+      </Card>
+
+      {/* Stock tools */}
+      <SectionHeader title="Stock" />
+      <Card style={{ padding: 0, overflow: "hidden" }}>
+        <LinkRow icon="clipboard-check-outline" label="Stock count" onPress={() => navigation.navigate("StockCount")} />
+        <LinkRow
+          icon="barcode"
+          label="Print barcode labels"
+          onPress={() => {
+            try {
+              const r = printLabels(items);
+              setSeedStatus(`Labels: ${r.printed} printed${r.skipped ? `, ${r.skipped} skipped (no barcode or SKU)` : ""}.`);
+            } catch (e: any) {
+              setSeedStatus(`Labels failed: ${e?.message ?? "unknown error"}`);
+            }
+          }}
+        />
+        <LinkRow
+          icon="backup-restore"
+          label="Export full backup"
+          onPress={async () => {
+            try {
+              setSeedStatus("Preparing backup…");
+              const backup = await fetchFullBackup(workspaceId);
+              const stamp = new Date().toISOString().slice(0, 10);
+              downloadJson(`inventori-backup-${stamp}.json`, backup);
+              setSeedStatus(`Backup saved: ${backup.items.length} products, ${backup.transactions.length} movements.`);
+            } catch (e: any) {
+              setSeedStatus(`Backup failed: ${e?.message ?? "unknown error"}`);
+            }
+          }}
+          last
+        />
+      </Card>
+
       {/* Legal */}
       <SectionHeader title="Legal & privacy" />
       <Card style={{ padding: 0, overflow: "hidden" }}>
@@ -278,7 +391,7 @@ export default function SettingsScreen({ navigation }: any) {
                 variant="secondary"
                 disabled={seeding}
                 onPress={() => runDevTask("Removing SKU-* sample items…", async () => {
-                  const r = await removeSampleItems(user?.uid ?? "");
+                  const r = await removeSampleItems(workspaceId);
                   return `Removed ${r.items} sample items and ${r.movements} opening movements.`;
                 })}
               />
@@ -289,22 +402,54 @@ export default function SettingsScreen({ navigation }: any) {
                 disabled={seeding}
                 onPress={() => runDevTask("Loading sample-data/items.json…", async () => {
                   const { items: rows, skipped } = parseItemsJson(sampleItemsFile);
-                  const n = await addItemsWithOpeningStock(rows, user?.uid ?? "");
+                  const n = await addItemsWithOpeningStock(rows, workspaceId);
                   return `Done: ${n} items added with opening stock${skipped ? `, ${skipped} skipped` : ""}. Check Reports.`;
                 })}
               />
               <Button
-                label="Import JSON file"
+                label="Choose import file (JSON or CSV)"
                 icon="file-upload-outline"
                 variant="secondary"
                 disabled={seeding || Platform.OS !== "web"}
-                onPress={() => runDevTask("Choose a JSON file…", async () => {
-                  const raw = await pickJsonFile();
-                  const { items: rows, skipped } = parseItemsJson(raw);
-                  const n = await addItemsWithOpeningStock(rows, user?.uid ?? "");
-                  return `Imported ${n} items${skipped ? `, ${skipped} skipped (no name)` : ""}.`;
-                })}
+                onPress={async () => {
+                  try {
+                    const picked = await pickImportFile();
+                    const rows = parseItemsJson(parseImportText(picked.name, picked.text));
+                    setPendingImport({ name: picked.name, ...rows });
+                    setSeedStatus(`Preview ready for ${picked.name}. Confirm to import.`);
+                  } catch (e: any) {
+                    setSeedStatus(`Failed: ${e?.message ?? "Unknown error"}`);
+                    setToast({ message: `Failed: ${e?.message ?? "Unknown error"}`, kind: "error" });
+                  }
+                }}
               />
+              {pendingImport && (
+                <View style={{ gap: spacing.sm }}>
+                  <Text style={typography.body}>
+                    {pendingImport.name}: {pendingImport.items.length} products ready
+                    {pendingImport.skipped ? `, ${pendingImport.skipped} rows skipped (no name)` : ""}.
+                  </Text>
+                  {pendingImport.items.slice(0, 5).map((i, idx) => (
+                    <Text key={idx} style={typography.caption} numberOfLines={1}>
+                      {i.name} · {i.quantity} {i.unit ?? "pcs"} · SKU {i.sku || "—"}
+                    </Text>
+                  ))}
+                  <Button
+                    label={`Import ${pendingImport.items.length} products`}
+                    icon="check"
+                    disabled={seeding}
+                    onPress={() => {
+                      const pending = pendingImport;
+                      setPendingImport(null);
+                      runDevTask("Importing…", async () => {
+                        const n = await addItemsWithOpeningStock(pending.items, workspaceId);
+                        return `Imported ${n} products${pending.skipped ? `, ${pending.skipped} skipped` : ""}.`;
+                      });
+                    }}
+                  />
+                  <Button label="Cancel import" variant="ghost" onPress={() => setPendingImport(null)} />
+                </View>
+              )}
               <Button
                 label="Export items as JSON"
                 icon="file-download-outline"

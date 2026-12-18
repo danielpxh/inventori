@@ -26,9 +26,11 @@ const MODE_OPTIONS: { value: StockMovementType; label: string; icon: any }[] = [
 
 export default function StockAdjustModal({ visible, itemId, itemName, unit = "pcs", currentQuantity, initialType = "in", onClose }: Props) {
   const { colors, typography } = useTheme();
-  const { adjustStock } = useContext(InventoryContext);
+  const { adjustStock, getItemById, canEdit } = useContext(InventoryContext);
+  const currentCost = getItemById(itemId)?.cost ?? 0;
   const [type, setType] = useState<StockMovementType>(initialType);
   const [amount, setAmount] = useState("");
+  const [unitCost, setUnitCost] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -45,6 +47,7 @@ export default function StockAdjustModal({ visible, itemId, itemName, unit = "pc
   const reset = () => {
     setType(initialType);
     setAmount("");
+    setUnitCost("");
     setReason("");
     setError(undefined);
     setBusy(false);
@@ -58,6 +61,10 @@ export default function StockAdjustModal({ visible, itemId, itemName, unit = "pc
   const suggestions = type === "in" ? ["Received shipment", "Return", "Restock"] : type === "out" ? ["Sold", "Damaged", "Used"] : ["Monthly count", "Correction"];
 
   const handleApply = async () => {
+    if (!canEdit) {
+      setError("View only: you can't change stock in this workspace.");
+      return;
+    }
     const n = Number(amount);
     if (amount.trim() === "" || Number.isNaN(n)) {
       setError(type === "adjust" ? "Enter the counted quantity." : "Enter a quantity.");
@@ -80,9 +87,18 @@ export default function StockAdjustModal({ visible, itemId, itemName, unit = "pc
       setError("Counted value matches the current stock.");
       return;
     }
+    // Receipts can record the price paid; blank keeps the current average cost.
+    let cost: number | undefined;
+    if (type === "in" && unitCost.trim() !== "") {
+      cost = Number(unitCost);
+      if (Number.isNaN(cost) || cost < 0) {
+        setError("Unit cost must be zero or more.");
+        return;
+      }
+    }
     try {
       setBusy(true);
-      await adjustStock(itemId, type, change, reason.trim() || undefined);
+      await adjustStock(itemId, type, change, reason.trim() || undefined, cost);
       handleClose();
     } catch (err: any) {
       setBusy(false);
@@ -130,6 +146,16 @@ export default function StockAdjustModal({ visible, itemId, itemName, unit = "pc
                     : undefined
                 }
               />
+              {type === "in" && (
+                <Field
+                  label="Unit cost paid, USD (optional)"
+                  placeholder={formatNumber(currentCost)}
+                  value={unitCost}
+                  onChangeText={(t) => setUnitCost(t.replace(/[^0-9.]/g, ""))}
+                  keyboardType="decimal-pad"
+                  hint="Stock value uses the weighted average of old and new cost. Leave blank to keep the current cost."
+                />
+              )}
               <Field label="Note (optional)" placeholder="Reason or reference" value={reason} onChangeText={setReason} />
             </View>
 

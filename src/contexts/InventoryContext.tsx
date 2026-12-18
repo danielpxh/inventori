@@ -34,11 +34,17 @@ import {
 } from "../services/itemService";
 import { AuthContext } from "./AuthContext";
 import { Unsubscribe } from "firebase/firestore";
+import { Membership, WorkspaceRole, subscribeToMembership } from "../services/workspace";
 
 /** Quick filter applied on the inventory list. */
 export type StatusFilter = "all" | "low" | "out";
 
 interface InventoryContextProps {
+  /** Workspace the data belongs to (the owner's uid). */
+  workspaceId: string;
+  /** Your role in this workspace. Owners and staff can edit; viewers cannot. */
+  workspaceRole: WorkspaceRole;
+  canEdit: boolean;
   items: InventoryItem[];
   transactions: StockTransaction[];
   /** Exact all-time movement totals (not capped by the history limit). */
@@ -76,7 +82,8 @@ interface InventoryContextProps {
     itemId: string,
     type: StockMovementType,
     change: number,
-    reason?: string
+    reason?: string,
+    unitCost?: number
   ) => Promise<number>;
   subscribeHistory: (
     itemId: string,
@@ -97,6 +104,8 @@ export const InventoryProvider = ({
   children: React.ReactNode;
 }) => {
   const { user } = useContext(AuthContext);
+  // undefined = still loading, null = no membership (you own your workspace).
+  const [membership, setMembership] = useState<Membership | null | undefined>(undefined);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<StockTransaction[]>([]);
   const [movementTotals, setMovementTotals] = useState<MovementTotals>({ totalIn: 0, totalOut: 0, totalMovements: 0 });
@@ -110,20 +119,34 @@ export const InventoryProvider = ({
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  // Real-time subscriptions scoped to the current user.
+  // Your membership decides which workspace you see. Owners see their own.
   useEffect(() => {
     if (!user) {
+      setMembership(undefined);
+      return;
+    }
+    return subscribeToMembership(user.uid, setMembership);
+  }, [user]);
+
+  const workspaceId = user ? (membership?.workspaceId ?? user.uid) : "";
+  const workspaceRole: WorkspaceRole = membership ? membership.role : "owner";
+  const canEdit = workspaceRole === "owner" || workspaceRole === "staff";
+  const isOwner = !!user && workspaceId === user.uid;
+
+  // Real-time subscriptions scoped to the current workspace.
+  useEffect(() => {
+    if (!user || membership === undefined) {
       setItems([]);
       setTransactions([]);
       setMovementTotals({ totalIn: 0, totalOut: 0, totalMovements: 0 });
       setDayStats([]);
-      setLoading(false);
+      setLoading(membership === undefined && !!user);
       return;
     }
     setLoading(true);
     setError(null);
     const unsubItems = subscribeToItems(
-      user.uid,
+      workspaceId,
       (next) => {
         setItems(next);
         setLoading(false);
@@ -134,26 +157,28 @@ export const InventoryProvider = ({
       }
     );
     const unsubTx = subscribeToTransactions(
-      user.uid,
+      workspaceId,
       setTransactions,
       (err) => setError(err.message)
     );
-    const unsubTotals = subscribeToMovementTotals(user.uid, setMovementTotals, (err) => setError(err.message));
+    const unsubTotals = subscribeToMovementTotals(workspaceId, setMovementTotals, (err) => setError(err.message));
     const since = new Date(Date.now() - 31 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const unsubDays = subscribeToDayStats(user.uid, since, setDayStats, (err) => setError(err.message));
-    // Build totals for accounts created before they were stored (runs once).
-    hasMovementTotals(user.uid)
-      .then((has) => {
-        if (!has) return backfillMovementStats(user.uid);
-      })
-      .catch((err) => setError(err.message));
+    const unsubDays = subscribeToDayStats(workspaceId, since, setDayStats, (err) => setError(err.message));
+    // Build totals for accounts created before they were stored (owner only, runs once).
+    if (isOwner) {
+      hasMovementTotals(workspaceId)
+        .then((has) => {
+          if (!has) return backfillMovementStats(workspaceId);
+        })
+        .catch((err) => setError(err.message));
+    }
     return () => {
       unsubItems();
       unsubTx();
       unsubTotals();
       unsubDays();
     };
-  }, [user]);
+  }, [user, workspaceId, membership, isOwner]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -241,7 +266,8 @@ export const InventoryProvider = ({
 
   const addItem = async (item: NewInventoryItem) => {
     if (!user) throw new Error("Not signed in.");
-    return addItemDb(item, user.uid);
+    if (!canEdit) throw new Error("You can view this inventory but not change it.");
+    return addItemDb(item, workspaceId);
   };
 
   const updateItem = async (id: string, data: Partial<InventoryItem>) => {
@@ -249,6 +275,7 @@ export const InventoryProvider = ({
   };
 
   const deleteItem = async (id: string) => {
+    if (!canEdit) throw new Error("You can view this inventory but not change it.");
     await deleteItemDb(id);
   };
 
@@ -256,18 +283,20 @@ export const InventoryProvider = ({
     itemId: string,
     type: StockMovementType,
     change: number,
-    reason?: string
+    reason?: string,
+    unitCost?: number
   ) => {
     if (!user) throw new Error("Not signed in.");
-    return applyStockMovement(itemId, user.uid, type, change, reason);
+    if (!canEdit) throw new Error("You can view this inventory but not change it.");
+    return applyStockMovement(itemId, workspaceId, type, change, reason, unitCost, user.uid);
   };
 
   const subscribeHistory = useCallback(
     (itemId: string, onData: (txns: StockTransaction[]) => void) => {
       if (!user) return () => {};
-      return subscribeToItemHistory(user.uid, itemId, onData);
+      return subscribeToItemHistory(workspaceId, itemId, onData);
     },
-    [user]
+    [user, workspaceId]
   );
 
   // Indexes are rebuilt once per items change, so lookups are O(1) instead of a scan.
@@ -294,6 +323,9 @@ export const InventoryProvider = ({
   return (
     <InventoryContext.Provider
       value={{
+        workspaceId,
+        workspaceRole,
+        canEdit,
         items,
         transactions,
         movementTotals,
