@@ -1,25 +1,20 @@
-// src/components/SearchSortBar.tsx
-import React from "react";
-import {
-  View,
-  TextInput,
-  TouchableOpacity,
-  Text,
-  ScrollView,
-} from "react-native";
-import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
-import { useContext } from "react";
+// Search, status filter, category filter and sort controls for the inventory list.
+import React, { useContext, useState } from "react";
+import { View, TextInput, TouchableOpacity, Text, ScrollView, Modal, Pressable } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { SortKey } from "../types";
+import { Chip, IconButton } from "./ui";
+import { colors, radius, shadow, spacing, typography } from "../theme";
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "name", label: "Name" },
-  { key: "quantity", label: "Qty" },
-  { key: "value", label: "Value" },
-  { key: "updated", label: "Updated" },
+  { key: "quantity", label: "Quantity" },
+  { key: "value", label: "Stock value" },
+  { key: "updated", label: "Last updated" },
 ];
 
-export default function SearchSortBar() {
+export default function SearchSortBar({ count }: { count: number }) {
   const {
     search,
     setSearch,
@@ -30,132 +25,122 @@ export default function SearchSortBar() {
     categories,
     categoryFilter,
     setCategoryFilter,
-    lowStockOnly,
-    setLowStockOnly,
+    statusFilter,
+    setStatusFilter,
+    stats,
   } = useContext(InventoryContext);
+  const [sortOpen, setSortOpen] = useState(false);
+
+  const currentSort = SORT_OPTIONS.find((o) => o.key === sortKey)?.label ?? "Name";
 
   return (
-    <View className="mb-3">
-      {/* Search box */}
-      <View className="flex-row items-center bg-white border border-gray-300 rounded-lg px-3 mb-2">
-        <Ionicons name="search" size={18} color="#6B7280" />
-        <TextInput
-          placeholder="Search name, SKU, barcode, location…"
-          value={search}
-          onChangeText={setSearch}
-          autoCapitalize="none"
-          className="flex-1 p-2.5"
+    <View style={{ marginBottom: spacing.sm }}>
+      {/* Search + sort button */}
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: radius.md,
+            paddingHorizontal: 12,
+            height: 46,
+          }}
+        >
+          <MaterialCommunityIcons name="magnify" size={20} color={colors.faint} />
+          <TextInput
+            placeholder="Search name, SKU, barcode, supplier…"
+            placeholderTextColor={colors.faint}
+            value={search}
+            onChangeText={setSearch}
+            autoCapitalize="none"
+            style={{ flex: 1, marginLeft: 8, fontSize: 15, color: colors.text }}
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch("")} hitSlop={8}>
+              <MaterialCommunityIcons name="close-circle" size={18} color={colors.faint} />
+            </TouchableOpacity>
+          )}
+        </View>
+        <View style={{ marginLeft: spacing.sm }}>
+          <IconButton
+            icon={sortDirection === "asc" ? "sort-ascending" : "sort-descending"}
+            onPress={() => setSortOpen(true)}
+            accessibilityLabel="Sort"
+          />
+        </View>
+      </View>
+
+      {/* Status chips */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: spacing.md }} contentContainerStyle={{ paddingRight: spacing.lg }}>
+        <Chip label={`All · ${stats.totalItems}`} active={statusFilter === "all"} onPress={() => setStatusFilter("all")} />
+        <Chip
+          label={`Low · ${stats.lowStockCount}`}
+          icon="alert-circle-outline"
+          tone="warning"
+          active={statusFilter === "low"}
+          onPress={() => setStatusFilter(statusFilter === "low" ? "all" : "low")}
         />
-        {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch("")}>
-            <Ionicons name="close-circle" size={18} color="#9CA3AF" />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Sort row */}
-      <View className="flex-row items-center mb-2">
-        <Text className="text-xs text-gray-500 mr-2">Sort:</Text>
-        {SORT_OPTIONS.map((opt) => {
-          const active = sortKey === opt.key;
-          return (
-            <TouchableOpacity
-              key={opt.key}
-              onPress={() => setSortKey(opt.key)}
-              className={`px-3 py-1 rounded-full mr-2 ${
-                active ? "bg-teal-600" : "bg-gray-200"
-              }`}
-            >
-              <Text
-                className={`text-xs font-medium ${
-                  active ? "text-white" : "text-gray-700"
-                }`}
-              >
-                {opt.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-        <TouchableOpacity
-          onPress={() =>
-            setSortDirection(sortDirection === "asc" ? "desc" : "asc")
-          }
-          className="ml-auto p-1"
-        >
-          <MaterialCommunityIcons
-            name={
-              sortDirection === "asc"
-                ? "sort-ascending"
-                : "sort-descending"
-            }
-            size={22}
-            color="#0D9488"
-          />
-        </TouchableOpacity>
-      </View>
-
-      {/* Filters: low stock + categories */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        className="flex-row"
-      >
-        <TouchableOpacity
-          onPress={() => setLowStockOnly(!lowStockOnly)}
-          className={`px-3 py-1 rounded-full mr-2 flex-row items-center ${
-            lowStockOnly ? "bg-amber-500" : "bg-gray-200"
-          }`}
-        >
-          <MaterialCommunityIcons
-            name="alert-circle-outline"
-            size={14}
-            color={lowStockOnly ? "#fff" : "#374151"}
-          />
-          <Text
-            className={`text-xs font-medium ml-1 ${
-              lowStockOnly ? "text-white" : "text-gray-700"
-            }`}
-          >
-            Low stock
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setCategoryFilter(null)}
-          className={`px-3 py-1 rounded-full mr-2 ${
-            categoryFilter === null ? "bg-teal-600" : "bg-gray-200"
-          }`}
-        >
-          <Text
-            className={`text-xs font-medium ${
-              categoryFilter === null ? "text-white" : "text-gray-700"
-            }`}
-          >
-            All
-          </Text>
-        </TouchableOpacity>
-
-        {categories.map((cat) => {
-          const active = categoryFilter === cat;
-          return (
-            <TouchableOpacity
-              key={cat}
-              onPress={() => setCategoryFilter(cat)}
-              className={`px-3 py-1 rounded-full mr-2 ${
-                active ? "bg-teal-600" : "bg-gray-200"
-              }`}
-            >
-              <Text
-                className={`text-xs font-medium ${
-                  active ? "text-white" : "text-gray-700"
-                }`}
-              >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        <Chip
+          label={`Out · ${stats.outOfStockCount}`}
+          icon="close-circle-outline"
+          tone="danger"
+          active={statusFilter === "out"}
+          onPress={() => setStatusFilter(statusFilter === "out" ? "all" : "out")}
+        />
       </ScrollView>
+
+      {/* Category chips */}
+      {categories.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: spacing.sm }} contentContainerStyle={{ paddingRight: spacing.lg }}>
+          <Chip label="Any category" active={categoryFilter === null} onPress={() => setCategoryFilter(null)} />
+          {categories.map((cat) => (
+            <Chip key={cat} label={cat} active={categoryFilter === cat} onPress={() => setCategoryFilter(categoryFilter === cat ? null : cat)} />
+          ))}
+        </ScrollView>
+      )}
+
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: spacing.sm }}>
+        <Text style={typography.caption}>
+          {count} {count === 1 ? "product" : "products"}
+        </Text>
+        <Text style={typography.caption}>Sorted by {currentSort.toLowerCase()}</Text>
+      </View>
+
+      {/* Sort sheet */}
+      <Modal visible={sortOpen} transparent animationType="fade" onRequestClose={() => setSortOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.35)", justifyContent: "flex-end" }} onPress={() => setSortOpen(false)}>
+          <Pressable style={{ backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xl, ...shadow }}>
+            <Text style={[typography.title, { marginBottom: spacing.md }]}>Sort by</Text>
+            {SORT_OPTIONS.map((o) => {
+              const active = sortKey === o.key;
+              return (
+                <TouchableOpacity
+                  key={o.key}
+                  onPress={() => {
+                    setSortKey(o.key);
+                    setSortOpen(false);
+                  }}
+                  style={{ flexDirection: "row", alignItems: "center", paddingVertical: 14 }}
+                >
+                  <Text style={{ flex: 1, fontSize: 16, fontWeight: active ? "700" : "500", color: active ? colors.primary : colors.text }}>
+                    {o.label}
+                  </Text>
+                  {active && <MaterialCommunityIcons name="check" size={20} color={colors.primary} />}
+                </TouchableOpacity>
+              );
+            })}
+            <View style={{ flexDirection: "row", marginTop: spacing.md }}>
+              <Chip label="Ascending" active={sortDirection === "asc"} onPress={() => setSortDirection("asc")} />
+              <Chip label="Descending" active={sortDirection === "desc"} onPress={() => setSortDirection("desc")} />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
+

@@ -40,7 +40,8 @@
         {
           "cameraPermission": "Inventori uses the camera to scan item barcodes and QR codes."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {
@@ -53,6 +54,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/5e92f1cf-630f-4b2d-94a0-3732ec25f24f"
-    }
+    },
+    "scheme": "inventori"
   }
 }

@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useContext,
   useMemo,
+  useCallback,
 } from "react";
 import {
   InventoryItem,
@@ -18,6 +19,7 @@ import {
 } from "../types";
 import {
   subscribeToItems,
+  subscribeToTransactions,
   addItemDb,
   updateItemDb,
   deleteItemDb,
@@ -27,8 +29,12 @@ import {
 import { AuthContext } from "./AuthContext";
 import { Unsubscribe } from "firebase/firestore";
 
+/** Quick filter applied on the inventory list. */
+export type StatusFilter = "all" | "low" | "out";
+
 interface InventoryContextProps {
   items: InventoryItem[];
+  transactions: StockTransaction[];
   loading: boolean;
   error: string | null;
 
@@ -41,16 +47,19 @@ interface InventoryContextProps {
   setSortDirection: (dir: SortDirection) => void;
   categoryFilter: string | null;
   setCategoryFilter: (category: string | null) => void;
-  lowStockOnly: boolean;
-  setLowStockOnly: (value: boolean) => void;
+  statusFilter: StatusFilter;
+  setStatusFilter: (value: StatusFilter) => void;
 
   // derived data
   visibleItems: InventoryItem[];
   categories: string[];
+  suppliers: string[];
   stats: InventoryStats;
+  lowStockItems: InventoryItem[];
+  outOfStockItems: InventoryItem[];
 
   // mutations
-  addItem: (item: NewInventoryItem) => Promise<void>;
+  addItem: (item: NewInventoryItem) => Promise<string>;
   updateItem: (id: string, item: Partial<InventoryItem>) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   adjustStock: (
@@ -65,6 +74,7 @@ interface InventoryContextProps {
   ) => Unsubscribe;
 
   getItemById: (id: string) => InventoryItem | undefined;
+  barcodeInUse: (barcode: string, exceptId?: string) => boolean;
 }
 
 export const InventoryContext = createContext<InventoryContextProps>(
@@ -78,6 +88,7 @@ export const InventoryProvider = ({
 }) => {
   const { user } = useContext(AuthContext);
   const [items, setItems] = useState<InventoryItem[]>([]);
+  const [transactions, setTransactions] = useState<StockTransaction[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,18 +96,19 @@ export const InventoryProvider = ({
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  // Real-time subscription scoped to the current user.
+  // Real-time subscriptions scoped to the current user.
   useEffect(() => {
     if (!user) {
       setItems([]);
+      setTransactions([]);
       setLoading(false);
       return;
     }
     setLoading(true);
     setError(null);
-    const unsubscribe = subscribeToItems(
+    const unsubItems = subscribeToItems(
       user.uid,
       (next) => {
         setItems(next);
@@ -107,14 +119,26 @@ export const InventoryProvider = ({
         setLoading(false);
       }
     );
-    return () => unsubscribe();
+    const unsubTx = subscribeToTransactions(
+      user.uid,
+      setTransactions,
+      (err) => setError(err.message)
+    );
+    return () => {
+      unsubItems();
+      unsubTx();
+    };
   }, [user]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
-    items.forEach((i) => {
-      if (i.category) set.add(i.category);
-    });
+    items.forEach((i) => i.category && set.add(i.category));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [items]);
+
+  const suppliers = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((i) => i.supplier && set.add(i.supplier));
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [items]);
 
@@ -122,14 +146,16 @@ export const InventoryProvider = ({
     const term = search.trim().toLowerCase();
     let result = items.filter((item) => {
       if (categoryFilter && item.category !== categoryFilter) return false;
-      if (lowStockOnly && !isLowStock(item)) return false;
+      if (statusFilter === "low" && !isLowStock(item)) return false;
+      if (statusFilter === "out" && !isOutOfStock(item)) return false;
       if (!term) return true;
       return (
         item.name.toLowerCase().includes(term) ||
         item.sku.toLowerCase().includes(term) ||
         item.barcode.toLowerCase().includes(term) ||
-        item.location.toLowerCase().includes(term) ||
-        item.category.toLowerCase().includes(term)
+        (item.location ?? "").toLowerCase().includes(term) ||
+        (item.category ?? "").toLowerCase().includes(term) ||
+        (item.supplier ?? "").toLowerCase().includes(term)
       );
     });
 
@@ -152,7 +178,16 @@ export const InventoryProvider = ({
       }
     });
     return result;
-  }, [items, search, categoryFilter, lowStockOnly, sortKey, sortDirection]);
+  }, [items, search, categoryFilter, statusFilter, sortKey, sortDirection]);
+
+  const lowStockItems = useMemo(
+    () => items.filter((i) => isLowStock(i)),
+    [items]
+  );
+  const outOfStockItems = useMemo(
+    () => items.filter((i) => isOutOfStock(i)),
+    [items]
+  );
 
   const stats = useMemo<InventoryStats>(() => {
     return items.reduce<InventoryStats>(
@@ -161,6 +196,8 @@ export const InventoryProvider = ({
         acc.totalUnits += item.quantity;
         acc.totalValue += item.quantity * (item.price || 0);
         acc.totalCost += item.quantity * (item.cost || 0);
+        acc.potentialProfit +=
+          item.quantity * ((item.price || 0) - (item.cost || 0));
         if (isOutOfStock(item)) acc.outOfStockCount += 1;
         else if (isLowStock(item)) acc.lowStockCount += 1;
         return acc;
@@ -172,13 +209,14 @@ export const InventoryProvider = ({
         totalCost: 0,
         lowStockCount: 0,
         outOfStockCount: 0,
+        potentialProfit: 0,
       }
     );
   }, [items]);
 
   const addItem = async (item: NewInventoryItem) => {
-    if (!user) return;
-    await addItemDb(item, user.uid);
+    if (!user) throw new Error("Not signed in.");
+    return addItemDb(item, user.uid);
   };
 
   const updateItem = async (id: string, data: Partial<InventoryItem>) => {
@@ -199,20 +237,30 @@ export const InventoryProvider = ({
     return applyStockMovement(itemId, user.uid, type, change, reason);
   };
 
-  const subscribeHistory = (
-    itemId: string,
-    onData: (txns: StockTransaction[]) => void
-  ) => {
-    if (!user) return () => {};
-    return subscribeToItemHistory(user.uid, itemId, onData);
-  };
+  const subscribeHistory = useCallback(
+    (itemId: string, onData: (txns: StockTransaction[]) => void) => {
+      if (!user) return () => {};
+      return subscribeToItemHistory(user.uid, itemId, onData);
+    },
+    [user]
+  );
 
-  const getItemById = (id: string) => items.find((i) => i.id === id);
+  const getItemById = useCallback(
+    (id: string) => items.find((i) => i.id === id),
+    [items]
+  );
+
+  const barcodeInUse = useCallback(
+    (barcode: string, exceptId?: string) =>
+      items.some((i) => i.barcode === barcode && i.id !== exceptId),
+    [items]
+  );
 
   return (
     <InventoryContext.Provider
       value={{
         items,
+        transactions,
         loading,
         error,
         search,
@@ -223,20 +271,26 @@ export const InventoryProvider = ({
         setSortDirection,
         categoryFilter,
         setCategoryFilter,
-        lowStockOnly,
-        setLowStockOnly,
+        statusFilter,
+        setStatusFilter,
         visibleItems,
         categories,
+        suppliers,
         stats,
+        lowStockItems,
+        outOfStockItems,
         addItem,
         updateItem,
         deleteItem,
         adjustStock,
         subscribeHistory,
         getItemById,
+        barcodeInUse,
       }}
     >
       {children}
     </InventoryContext.Provider>
   );
 };
+
+export const useInventory = () => useContext(InventoryContext);

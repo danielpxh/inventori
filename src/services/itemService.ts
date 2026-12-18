@@ -8,10 +8,9 @@ import {
   query,
   where,
   orderBy,
+  limit,
   onSnapshot,
-  getDoc,
   runTransaction,
-  serverTimestamp,
   Unsubscribe,
 } from "firebase/firestore";
 import {
@@ -75,7 +74,7 @@ export const deleteItemDb = async (id: string): Promise<void> => {
 /**
  * Apply a stock movement atomically: adjust the item quantity and record a
  * transaction in the same Firestore transaction so they never diverge.
- * `change` is signed (positive for "in", negative for "out").
+ * `change` is signed (positive raises stock, negative lowers it).
  * Returns the resulting quantity.
  */
 export const applyStockMovement = async (
@@ -103,6 +102,7 @@ export const applyStockMovement = async (
     const newTx = doc(txRef);
     const transaction: StockTransaction = {
       itemId,
+      itemName: (snap.data().name as string) ?? "",
       ownerId,
       type,
       change,
@@ -138,6 +138,30 @@ export const subscribeToItemHistory = (
         ...d.data(),
       })) as StockTransaction[];
       onData(txns);
+    },
+    (err) => onError?.(err)
+  );
+};
+
+/** Subscribe to the most recent stock movements across all items. */
+export const subscribeToTransactions = (
+  ownerId: string,
+  onData: (txns: StockTransaction[]) => void,
+  onError?: (err: Error) => void,
+  max = 500
+): Unsubscribe => {
+  const q = query(
+    txRef,
+    where("ownerId", "==", ownerId),
+    orderBy("createdAt", "desc"),
+    limit(max)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      onData(
+        snapshot.docs.map((d) => ({ id: d.id, ...d.data() })) as StockTransaction[]
+      );
     },
     (err) => onError?.(err)
   );

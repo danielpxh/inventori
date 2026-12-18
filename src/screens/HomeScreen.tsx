@@ -1,141 +1,151 @@
-// src/screens/HomeScreen.tsx
-import React, { useContext } from "react";
-import { View, Text, TouchableOpacity, ScrollView } from "react-native";
+// Dashboard: at-a-glance KPIs, quick actions, attention list and recent activity.
+import React, { useContext, useMemo } from "react";
+import { View, Text, TouchableOpacity } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { AuthContext } from "../contexts/AuthContext";
 import { InventoryContext } from "../contexts/InventoryContext";
-import StatCard from "../components/StatCard";
-import { isLowStock, isOutOfStock } from "../types";
-import { formatCurrency } from "../utils/format";
+import { useSettings } from "../contexts/SettingsContext";
+import { Card, EmptyState, Grid, Header, IconButton, Screen, SectionHeader, StatTile, StatusBadge, StockBar, Divider } from "../components/ui";
+import { MovementRow } from "../components/MovementRow";
+import { colors, radius, spacing } from "../theme";
+import { stockStatus } from "../types";
+import { formatNumber } from "../utils/format";
+import { splitName } from "../utils/validators";
 
 export default function HomeScreen({ navigation }: any) {
-  const { user, logout } = useContext(AuthContext);
-  const { stats, items, loading } = useContext(InventoryContext);
+  const { user } = useContext(AuthContext);
+  const { stats, items, transactions, lowStockItems, outOfStockItems, loading } = useContext(InventoryContext);
+  const { money } = useSettings();
 
-  const lowStockItems = items
-    .filter((i) => isLowStock(i) || isOutOfStock(i))
-    .slice(0, 5);
+  const attention = useMemo(() => [...outOfStockItems, ...lowStockItems].slice(0, 5), [outOfStockItems, lowStockItems]);
+  const recent = transactions.slice(0, 5);
+
+  const firstName = splitName(user?.displayName ?? "").firstName || user?.email?.split("@")[0] || "there";
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const attentionCount = stats.lowStockCount + stats.outOfStockCount;
 
   return (
-    <ScrollView
-      className="flex-1 bg-gray-50"
-      contentContainerClassName="px-4 pt-4 pb-10"
-    >
-      {/* Greeting */}
-      <View className="mb-4">
-        <Text className="text-2xl font-bold text-teal-700">📦 Inventori</Text>
-        <Text className="text-gray-600 mt-1">
-          {user ? `Welcome, ${user.email}` : "Please log in."}
-        </Text>
-      </View>
+    <Screen scroll>
+      <Header
+        brand
+        title={`${greeting}, ${firstName}`}
+        subtitle={user?.email ?? undefined}
+        right={<IconButton icon="bell-outline" variant="secondary" onPress={() => navigation.navigate("Alerts")} accessibilityLabel="Alerts" />}
+      />
 
-      {/* Stats grid */}
-      <View className="flex-row">
-        <StatCard
-          label="Items"
-          value={stats.totalItems}
-          icon="package-variant-closed"
-          tone="teal"
-        />
-        <StatCard
-          label="Total units"
-          value={stats.totalUnits}
-          icon="counter"
-          tone="slate"
-        />
-      </View>
-      <View className="flex-row">
-        <StatCard
-          label="Stock value"
-          value={formatCurrency(stats.totalValue)}
-          icon="cash-multiple"
-          tone="teal"
-        />
-        <StatCard
-          label="Low stock"
-          value={stats.lowStockCount}
-          icon="alert-circle-outline"
-          tone="amber"
-        />
-      </View>
-      <View className="flex-row">
-        <StatCard
-          label="Out of stock"
-          value={stats.outOfStockCount}
-          icon="close-circle-outline"
-          tone="red"
-        />
-        <StatCard
-          label="Inventory cost"
-          value={formatCurrency(stats.totalCost)}
-          icon="tag-outline"
-          tone="slate"
-        />
+      {/* Hero stock value */}
+      <Card style={{ backgroundColor: colors.primary, borderColor: colors.primary }}>
+        <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, fontWeight: "600" }}>Total stock value</Text>
+        <Text style={{ color: colors.white, fontSize: 34, fontWeight: "800", marginTop: 4 }}>{money(stats.totalValue)}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: spacing.md, gap: spacing.sm }}>
+          <HeroPill label="Units" value={formatNumber(stats.totalUnits)} />
+          <HeroPill label="Cost" value={money(stats.totalCost)} />
+          <HeroPill label="Margin" value={money(stats.potentialProfit)} />
+        </View>
+      </Card>
+
+      {/* KPI grid: wraps to 2 columns on phones, 4 on desktop */}
+      <View style={{ marginTop: spacing.md }}>
+        <Grid minWidth={150}>
+          <StatTile label="Products" value={formatNumber(stats.totalItems)} icon="cube-outline" tone="info" onPress={() => navigation.navigate("Inventory")} />
+          <StatTile label="Low stock" value={stats.lowStockCount} icon="alert-circle-outline" tone="warning" onPress={() => navigation.navigate("Alerts")} />
+          <StatTile label="Out of stock" value={stats.outOfStockCount} icon="close-circle-outline" tone="danger" onPress={() => navigation.navigate("Alerts")} />
+          <StatTile label="Needs attention" value={attentionCount} icon="bell-ring-outline" tone="primary" onPress={() => navigation.navigate("Alerts")} />
+        </Grid>
       </View>
 
       {/* Quick actions */}
-      <View className="flex-row mt-4">
-        <TouchableOpacity
-          className="flex-1 bg-teal-600 py-3 rounded-xl mr-2 flex-row justify-center items-center"
-          onPress={() => navigation.navigate("Scanner")}
-        >
-          <MaterialCommunityIcons name="barcode-scan" size={18} color="#fff" />
-          <Text className="text-white font-semibold ml-2">Scan</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          className="flex-1 bg-teal-700 py-3 rounded-xl ml-2 flex-row justify-center items-center"
-          onPress={() => navigation.navigate("Add/Edit Item", {})}
-        >
-          <MaterialCommunityIcons name="plus" size={18} color="#fff" />
-          <Text className="text-white font-semibold ml-2">Add item</Text>
-        </TouchableOpacity>
-      </View>
+      <SectionHeader title="Quick actions" />
+      <Grid minWidth={120}>
+        <QuickAction icon="barcode-scan" label="Scan" onPress={() => navigation.navigate("Scanner")} />
+        <QuickAction icon="plus" label="Add item" onPress={() => navigation.navigate("AddEditItem", {})} />
+        <QuickAction icon="history" label="Activity" onPress={() => navigation.navigate("Activity")} />
+        <QuickAction icon="chart-donut" label="Reports" onPress={() => navigation.navigate("Reports")} />
+      </Grid>
 
-      {/* Low-stock preview */}
-      <View className="mt-6">
-        <View className="flex-row justify-between items-center mb-2">
-          <Text className="text-lg font-bold text-gray-800">
-            Needs attention
-          </Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate("Inventory List")}
-          >
-            <Text className="text-teal-600">View all</Text>
-          </TouchableOpacity>
+      {/* Attention + recent activity sit side by side on wide screens */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -spacing.sm }}>
+        <View style={{ flexGrow: 1, flexBasis: 360, minWidth: 0, paddingHorizontal: spacing.sm }}>
+          <SectionHeader title="Needs attention" action="View all" onAction={() => navigation.navigate("Alerts")} />
+          <Card style={{ padding: 0 }}>
+            {loading ? (
+              <Text style={{ padding: spacing.lg, color: colors.muted }}>Loading your inventory…</Text>
+            ) : attention.length === 0 ? (
+              <EmptyState icon="check-decagram-outline" title="All stocked up" message="No items are low or out of stock." />
+            ) : (
+              attention.map((i, idx) => (
+                <View key={i.id}>
+                  <TouchableOpacity onPress={() => navigation.navigate("ItemDetail", { id: i.id })} style={{ flexDirection: "row", alignItems: "center", padding: spacing.lg }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }} numberOfLines={1}>{i.name}</Text>
+                      <View style={{ marginTop: 6 }}>
+                        <StockBar quantity={i.quantity} minStock={i.minStock} />
+                      </View>
+                    </View>
+                    <View style={{ alignItems: "flex-end", marginLeft: spacing.md }}>
+                      <Text style={{ fontWeight: "800", fontSize: 16, color: colors.text }}>
+                        {formatNumber(i.quantity)} <Text style={{ color: colors.muted, fontWeight: "500", fontSize: 12 }}>{i.unit || "pcs"}</Text>
+                      </Text>
+                      <View style={{ marginTop: 4 }}>
+                        <StatusBadge status={stockStatus(i)} />
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                  {idx < attention.length - 1 && <Divider />}
+                </View>
+              ))
+            )}
+          </Card>
         </View>
 
-        {loading ? (
-          <Text className="text-gray-400">Loading…</Text>
-        ) : lowStockItems.length === 0 ? (
-          <Text className="text-gray-400">Everything is well stocked. 🎉</Text>
-        ) : (
-          lowStockItems.map((i) => (
-            <TouchableOpacity
-              key={i.id}
-              className="flex-row justify-between items-center bg-white p-3 rounded-lg mb-2 border border-gray-100"
-              onPress={() => navigation.navigate("Item Detail", { id: i.id })}
-            >
-              <Text className="text-gray-800 font-medium">{i.name}</Text>
-              <Text
-                className={`text-sm font-semibold ${
-                  isOutOfStock(i) ? "text-red-600" : "text-amber-600"
-                }`}
-              >
-                {i.quantity} left
-              </Text>
-            </TouchableOpacity>
-          ))
-        )}
+        <View style={{ flexGrow: 1, flexBasis: 360, minWidth: 0, paddingHorizontal: spacing.sm }}>
+          <SectionHeader title="Recent activity" action="History" onAction={() => navigation.navigate("Activity")} />
+          <Card>
+            {recent.length === 0 ? (
+              <EmptyState icon="swap-horizontal" title="No movements yet" message="Stock in, out and counts will show up here." />
+            ) : (
+              recent.map((tx, idx) => <MovementRow key={tx.id} tx={tx} showItem relative last={idx === recent.length - 1} />)
+            )}
+          </Card>
+        </View>
       </View>
 
-      {/* Logout */}
-      <TouchableOpacity
-        className="bg-gray-800 py-3 rounded-xl mt-8 flex-row justify-center items-center"
-        onPress={logout}
-      >
-        <MaterialCommunityIcons name="logout" size={18} color="#fff" />
-        <Text className="text-white font-semibold ml-2">Logout</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      {items.length === 0 && !loading && (
+        <TouchableOpacity
+          onPress={() => navigation.navigate("AddEditItem", {})}
+          style={{ marginTop: spacing.xl, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderStyle: "dashed", borderColor: colors.primaryRing, alignItems: "center" }}
+        >
+          <MaterialCommunityIcons name="rocket-launch-outline" size={24} color={colors.primary} />
+          <Text style={{ color: colors.primary, fontWeight: "700", marginTop: 6 }}>Add your first product</Text>
+        </TouchableOpacity>
+      )}
+    </Screen>
+  );
+}
+
+function HeroPill({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ minWidth: 110, flexGrow: 1, backgroundColor: "rgba(255,255,255,0.16)", borderRadius: radius.md, padding: spacing.sm }}>
+      <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: colors.white, fontWeight: "700", fontSize: 14, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function QuickAction({ icon, label, onPress }: { icon: any; label: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      style={{ alignItems: "center", paddingVertical: spacing.md, margin: spacing.xs, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border }}
+    >
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+        <MaterialCommunityIcons name={icon} size={20} color={colors.primary} />
+      </View>
+      <Text style={{ marginTop: 6, fontSize: 12, fontWeight: "600", color: colors.textSecondary }}>{label}</Text>
+    </TouchableOpacity>
   );
 }

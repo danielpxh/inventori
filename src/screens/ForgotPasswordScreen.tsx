@@ -1,88 +1,75 @@
-// src/screens/ForgotPasswordScreen.tsx
-import React, { useState } from "react";
-import { View, TextInput, Text, TouchableOpacity, Alert } from "react-native";
-import { getAuth, sendPasswordResetEmail } from "firebase/auth";
+import React, { useContext, useState } from "react";
+import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AuthContext } from "../contexts/AuthContext";
+import { Button, Field, Screen } from "../components/ui";
+import { colors, radius, spacing, typography } from "../theme";
+import { isValidEmail } from "../utils/validators";
+import { AuthHero } from "./AuthHero";
 
 export default function ForgotPasswordScreen({ navigation }: any) {
+  const { resetPassword } = useContext(AuthContext);
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const handleReset = async () => {
-    if (!email) {
-      Alert.alert("Error", "Please enter your email.");
+    if (!isValidEmail(email)) {
+      setError("Enter a valid email address.");
       return;
     }
-
-    try {
-      const auth = getAuth();
-      await sendPasswordResetEmail(auth, email);
-      setSuccess(true);
-      setError("");
-      Alert.alert(
-        "Check Your Email",
-        "A password reset link has been sent to your email.",
-        [{ text: "OK", onPress: () => navigation.navigate("Login") }]
-      );
-    } catch (err: any) {
-      console.error("❌ Reset error:", err.code);
-      switch (err.code) {
-        case "auth/invalid-email":
-          setError("Invalid email address.");
-          break;
-        case "auth/user-not-found":
-          setError("No account found with this email.");
-          break;
-        default:
-          setError("Failed to send reset email. Try again later.");
-      }
-    }
+    setError(undefined);
+    setBusy(true);
+    const err = await resetPassword(email);
+    setBusy(false);
+    if (err) setError(err);
+    else setSent(true);
   };
 
   return (
-    <View className="flex-1 bg-white justify-center px-6">
-      {/* Header */}
-      <View className="items-center mb-8">
-        <Text className="text-5xl font-bold text-teal-700">
-          <Text className="text-[40px]">🔐</Text>
-          Forgot Password
-        </Text>
-        <Text className="text-gray-500 mt-2">
-          Enter your email to reset your password
-        </Text>
-      </View>
+    <Screen padded={false}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: spacing.xl }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <AuthHero
+            title="Reset password"
+            subtitle="We'll email you a link to choose a new password."
+          />
+          <View style={{ height: spacing.xl }} />
 
-      {/* Form */}
-      <TextInput
-        placeholder="Enter your email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        className="border border-gray-300 p-3 rounded-lg mb-4"
-      />
+          {sent ? (
+            <View style={{ backgroundColor: colors.successSoft, borderRadius: radius.lg, padding: spacing.lg, alignItems: "center" }}>
+              <MaterialCommunityIcons name="email-check-outline" size={36} color={colors.success} />
+              <Text style={[typography.heading, { marginTop: spacing.sm }]}>Check your inbox</Text>
+              <Text style={[typography.caption, { textAlign: "center", marginTop: 4 }]}>
+                If an account exists for {email.trim()}, a reset link is on its way.
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Field
+                label="Email"
+                icon="email-outline"
+                placeholder="you@company.com"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                error={error}
+              />
+              <Button label="Send reset link" onPress={handleReset} loading={busy} icon="send-outline" />
+            </>
+          )}
 
-      {error && <Text className="text-red-500 mb-4 text-center">{error}</Text>}
-      {success && (
-        <Text className="text-green-500 mb-4 text-center">
-          Reset email sent successfully!
-        </Text>
-      )}
-
-      <TouchableOpacity
-        className="bg-teal-600 py-3 rounded-lg mb-8"
-        onPress={handleReset}
-      >
-        <Text className="text-white text-center font-semibold">
-          Send Reset Link
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => navigation.navigate("Login")}>
-        <Text className="text-teal-600 text-center text-lg underline">
-          Back to Login
-        </Text>
-      </TouchableOpacity>
-    </View>
+          <TouchableOpacity onPress={() => navigation.navigate("Login")} style={{ marginTop: spacing.xl, alignSelf: "center" }}>
+            <Text style={{ color: colors.primary, fontWeight: "700" }}>← Back to sign in</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
   );
 }

@@ -1,42 +1,50 @@
-// src/components/StockAdjustModal.tsx
-import React, { useState, useContext } from "react";
-import {
-  Modal,
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  Alert,
-  ActivityIndicator,
-} from "react-native";
+// Bottom sheet for recording stock in, stock out, or a physical stock count.
+import React, { useContext, useMemo, useState } from "react";
+import { Modal, View, Text, TouchableOpacity, Alert, Pressable, KeyboardAvoidingView, Platform } from "react-native";
 import { InventoryContext } from "../contexts/InventoryContext";
 import { StockMovementType } from "../types";
+import { Button, Field, Segmented } from "./ui";
+import { colors, radius, shadow, spacing, typography } from "../theme";
+import { formatNumber } from "../utils/format";
 
 interface Props {
   visible: boolean;
   itemId: string;
   itemName: string;
+  unit?: string;
   currentQuantity: number;
+  initialType?: StockMovementType;
   onClose: () => void;
 }
 
-export default function StockAdjustModal({
-  visible,
-  itemId,
-  itemName,
-  currentQuantity,
-  onClose,
-}: Props) {
+const MODE_OPTIONS: { value: StockMovementType; label: string; icon: any }[] = [
+  { value: "in", label: "Stock in", icon: "arrow-down-bold-circle-outline" },
+  { value: "out", label: "Stock out", icon: "arrow-up-bold-circle-outline" },
+  { value: "adjust", label: "Count", icon: "clipboard-check-outline" },
+];
+
+export default function StockAdjustModal({ visible, itemId, itemName, unit = "pcs", currentQuantity, initialType = "in", onClose }: Props) {
   const { adjustStock } = useContext(InventoryContext);
-  const [type, setType] = useState<StockMovementType>("in");
+  const [type, setType] = useState<StockMovementType>(initialType);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
+  // Preview of the resulting quantity so people see the effect before saving.
+  const preview = useMemo(() => {
+    const n = Number(amount);
+    if (amount === "" || Number.isNaN(n)) return null;
+    if (type === "in") return currentQuantity + n;
+    if (type === "out") return currentQuantity - n;
+    return n; // count: the entered value is the new total
+  }, [amount, type, currentQuantity]);
+
   const reset = () => {
-    setType("in");
+    setType(initialType);
     setAmount("");
     setReason("");
+    setError(undefined);
     setBusy(false);
   };
 
@@ -45,15 +53,29 @@ export default function StockAdjustModal({
     onClose();
   };
 
+  const suggestions = type === "in" ? ["Received shipment", "Return", "Restock"] : type === "out" ? ["Sold", "Damaged", "Used"] : ["Monthly count", "Correction"];
+
   const handleApply = async () => {
     const n = Number(amount);
-    if (!amount || Number.isNaN(n) || n <= 0) {
-      Alert.alert("Error", "Enter a positive quantity.");
+    if (amount.trim() === "" || Number.isNaN(n)) {
+      setError(type === "adjust" ? "Enter the counted quantity." : "Enter a quantity.");
       return;
     }
-    const change = type === "out" ? -n : n;
-    if (type === "out" && currentQuantity - n < 0) {
-      Alert.alert("Error", "Not enough stock to remove that amount.");
+    if (type !== "adjust" && n <= 0) {
+      setError("Quantity must be greater than zero.");
+      return;
+    }
+    if (type === "adjust" && n < 0) {
+      setError("Counted quantity can't be negative.");
+      return;
+    }
+    if (type === "out" && n > currentQuantity) {
+      setError(`Only ${currentQuantity} ${unit} on hand.`);
+      return;
+    }
+    const change = type === "in" ? n : type === "out" ? -n : n - currentQuantity;
+    if (type === "adjust" && change === 0) {
+      setError("Counted value matches the current stock.");
       return;
     }
     try {
@@ -62,86 +84,70 @@ export default function StockAdjustModal({
       handleClose();
     } catch (err: any) {
       setBusy(false);
-      Alert.alert("Error", err?.message ?? "Could not update stock.");
+      Alert.alert("Couldn't update stock", err?.message ?? "Please try again.");
     }
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleClose}
-    >
-      <View className="flex-1 justify-end bg-black/40">
-        <View className="bg-white rounded-t-3xl p-6">
-          <Text className="text-xl font-bold text-gray-800 mb-1">
-            Adjust Stock
-          </Text>
-          <Text className="text-gray-500 mb-4">
-            {itemName} · current: {currentQuantity}
-          </Text>
-
-          {/* Movement type */}
-          <View className="flex-row mb-4">
-            {(["in", "out"] as StockMovementType[]).map((t) => {
-              const active = type === t;
-              return (
-                <TouchableOpacity
-                  key={t}
-                  onPress={() => setType(t)}
-                  className={`flex-1 py-3 rounded-lg mr-2 ${
-                    active
-                      ? t === "in"
-                        ? "bg-green-600"
-                        : "bg-red-600"
-                      : "bg-gray-200"
-                  }`}
-                >
-                  <Text
-                    className={`text-center font-semibold ${
-                      active ? "text-white" : "text-gray-700"
-                    }`}
-                  >
-                    {t === "in" ? "Stock In (+)" : "Stock Out (−)"}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <TextInput
-            placeholder="Quantity"
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="numeric"
-            className="border border-gray-300 p-3 rounded-lg mb-3"
-          />
-          <TextInput
-            placeholder="Reason (optional, e.g. 'received shipment')"
-            value={reason}
-            onChangeText={setReason}
-            className="border border-gray-300 p-3 rounded-lg mb-4"
-          />
-
-          <TouchableOpacity
-            disabled={busy}
-            className="bg-teal-600 py-3 rounded-lg mb-2"
-            onPress={handleApply}
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+      <Pressable style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.4)", justifyContent: "flex-end" }} onPress={handleClose}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              padding: spacing.xl,
+              paddingBottom: spacing.xxl,
+              ...shadow,
+            }}
           >
-            {busy ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text className="text-white text-center font-semibold">
-                Apply
-              </Text>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity className="py-3" onPress={handleClose}>
-            <Text className="text-gray-500 text-center">Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: "center", marginBottom: spacing.lg }} />
+            <Text style={typography.title}>Update stock</Text>
+            <Text style={[typography.caption, { marginTop: 2, marginBottom: spacing.lg }]} numberOfLines={1}>
+              {itemName} · on hand {formatNumber(currentQuantity)} {unit}
+            </Text>
+
+            <Segmented options={MODE_OPTIONS} value={type} onChange={(v) => { setType(v); setError(undefined); }} />
+
+            <View style={{ marginTop: spacing.lg }}>
+              <Field
+                label={type === "adjust" ? "Counted quantity" : `Quantity (${unit})`}
+                placeholder="0"
+                value={amount}
+                onChangeText={(t) => {
+                  setAmount(t.replace(/[^0-9.]/g, ""));
+                  setError(undefined);
+                }}
+                keyboardType="decimal-pad"
+                error={error}
+                hint={
+                  preview !== null && !error
+                    ? `New quantity: ${formatNumber(preview)} ${unit}${preview < 0 ? " (not allowed)" : ""}`
+                    : undefined
+                }
+              />
+              <Field label="Note (optional)" placeholder="Reason or reference" value={reason} onChangeText={setReason} />
+            </View>
+
+            <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: spacing.lg, marginTop: -spacing.xs }}>
+              {suggestions.map((s) => (
+                <TouchableOpacity
+                  key={s}
+                  onPress={() => setReason(s)}
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, marginRight: 6, marginBottom: 6 }}
+                >
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, fontWeight: "600" }}>{s}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Button label="Save movement" icon="check" onPress={handleApply} loading={busy} />
+            <Button label="Cancel" variant="ghost" onPress={handleClose} style={{ marginTop: spacing.sm }} />
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Pressable>
     </Modal>
   );
 }

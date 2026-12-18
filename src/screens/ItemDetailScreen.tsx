@@ -1,24 +1,23 @@
-// src/screens/ItemDetailScreen.tsx
-import React, { useContext, useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Alert,
-  ScrollView,
-} from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+// Product detail: stock level, pricing, details, movement history and actions.
+import React, { useContext, useEffect, useMemo, useState } from "react";
+import { View, Text, Alert, TouchableOpacity } from "react-native";
 import { InventoryContext } from "../contexts/InventoryContext";
+import { useSettings } from "../contexts/SettingsContext";
 import StockAdjustModal from "../components/StockAdjustModal";
-import { StockTransaction, isLowStock, isOutOfStock } from "../types";
-import { formatCurrency, formatDate } from "../utils/format";
+import { MovementRow } from "../components/MovementRow";
+import { Button, Card, EmptyState, Header, KeyValue, Screen, SectionHeader, StatusBadge, StockBar, Badge } from "../components/ui";
+import { colors, radius, spacing, typography } from "../theme";
+import { StockMovementType, StockTransaction, stockStatus, suggestedReorder } from "../types";
+import { formatDate, formatNumber } from "../utils/format";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 export default function ItemDetailScreen({ route, navigation }: any) {
   const { id } = route.params;
-  const { getItemById, deleteItem, subscribeHistory } =
-    useContext(InventoryContext);
+  const { getItemById, deleteItem, subscribeHistory } = useContext(InventoryContext);
+  const { money } = useSettings();
   const [history, setHistory] = useState<StockTransaction[]>([]);
-  const [showAdjust, setShowAdjust] = useState(false);
+  const [adjust, setAdjust] = useState<{ open: boolean; type: StockMovementType }>({ open: false, type: "in" });
+  const [busyDelete, setBusyDelete] = useState(false);
 
   const item = getItemById(id);
 
@@ -28,31 +27,36 @@ export default function ItemDetailScreen({ route, navigation }: any) {
     return () => unsub();
   }, [id]);
 
+  const margin = useMemo(() => {
+    if (!item || !item.price) return null;
+    return ((item.price - (item.cost || 0)) / item.price) * 100;
+  }, [item]);
+
   if (!item) {
     return (
-      <View className="flex-1 justify-center items-center bg-white px-6">
-        <Text className="text-gray-600">Item not found.</Text>
-        <TouchableOpacity
-          className="mt-4 px-4 py-2 bg-gray-100 rounded-lg"
-          onPress={() => navigation.goBack()}
-        >
-          <Text className="text-gray-700">← Back</Text>
-        </TouchableOpacity>
-      </View>
+      <Screen>
+        <Header title="Product" onBack={() => navigation.goBack()} />
+        <EmptyState icon="package-variant-remove" title="Product not found" message="It may have been deleted." />
+      </Screen>
     );
   }
 
+  const status = stockStatus(item);
+  const reorder = suggestedReorder(item);
+
   const handleDelete = () => {
-    Alert.alert("Delete Item", `Delete "${item.name}"? This cannot be undone.`, [
+    Alert.alert("Delete product", `Delete "${item.name}"? Its stock history stays in the activity log.`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
         style: "destructive",
         onPress: async () => {
           try {
+            setBusyDelete(true);
             await deleteItem(id);
             navigation.goBack();
           } catch (err: any) {
+            setBusyDelete(false);
             Alert.alert("Error", err?.message ?? "Could not delete.");
           }
         },
@@ -60,133 +64,141 @@ export default function ItemDetailScreen({ route, navigation }: any) {
     ]);
   };
 
-  const low = isLowStock(item);
-  const out = isOutOfStock(item);
-
-  const Row = ({ label, value }: { label: string; value: string }) => (
-    <View className="flex-row justify-between py-2 border-b border-gray-100">
-      <Text className="text-gray-500">{label}</Text>
-      <Text className="text-gray-800 font-medium">{value}</Text>
-    </View>
-  );
+  const openAdjust = (type: StockMovementType) => setAdjust({ open: true, type });
 
   return (
-    <ScrollView
-      className="flex-1 bg-white"
-      contentContainerClassName="px-6 pt-4 pb-10"
-    >
-      {/* Header */}
-      <View className="flex-row items-center justify-between mb-4">
-        <Text className="text-2xl font-bold text-gray-800 flex-1 pr-2">
-          {item.name}
-        </Text>
-        {(low || out) && (
-          <View
-            className={`px-2 py-1 rounded-full ${
-              out ? "bg-red-100" : "bg-amber-100"
-            }`}
-          >
-            <Text
-              className={`text-xs font-semibold ${
-                out ? "text-red-700" : "text-amber-700"
-              }`}
-            >
-              {out ? "Out of stock" : "Low stock"}
-            </Text>
-          </View>
-        )}
-      </View>
+    <Screen scroll>
+      <Header
+        title={item.name}
+        subtitle={[item.category, item.sku].filter(Boolean).join(" · ") || undefined}
+        onBack={() => navigation.goBack()}
+        right={
+          <TouchableOpacity onPress={() => navigation.navigate("AddEditItem", { id })} style={{ paddingHorizontal: 12, height: 36, borderRadius: radius.md, backgroundColor: colors.primarySoft, justifyContent: "center" }}>
+            <Text style={{ color: colors.primary, fontWeight: "700" }}>Edit</Text>
+          </TouchableOpacity>
+        }
+      />
 
-      {/* Quantity highlight */}
-      <View className="bg-teal-50 rounded-2xl p-4 mb-4 flex-row justify-between items-center">
-        <View>
-          <Text className="text-xs text-teal-700">On hand</Text>
-          <Text className="text-3xl font-bold text-teal-800">
-            {item.quantity}
+      {/* Stock hero */}
+      <Card>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <View>
+            <Text style={typography.overline}>On hand</Text>
+            <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 4 }}>
+              <Text style={{ fontSize: 40, fontWeight: "800", color: colors.text }}>{formatNumber(item.quantity)}</Text>
+              <Text style={{ fontSize: 15, color: colors.muted, marginLeft: 6, marginBottom: 8 }}>{item.unit || "pcs"}</Text>
+            </View>
+          </View>
+          <StatusBadge status={status} />
+        </View>
+        <View style={{ marginTop: spacing.md }}>
+          <StockBar quantity={item.quantity} minStock={item.minStock} height={8} />
+          <Text style={[typography.caption, { marginTop: 6 }]}>
+            Minimum level {formatNumber(item.minStock)} {item.unit || "pcs"}
+            {reorder > 0 ? ` · suggested order ${formatNumber(reorder)}` : ""}
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={() => setShowAdjust(true)}
-          className="bg-teal-600 px-4 py-3 rounded-xl flex-row items-center"
-        >
-          <MaterialCommunityIcons name="swap-vertical" size={18} color="#fff" />
-          <Text className="text-white font-semibold ml-1">Adjust stock</Text>
-        </TouchableOpacity>
-      </View>
 
-      {/* Details */}
-      <View className="mb-6">
-        <Row label="SKU" value={item.sku} />
-        <Row label="Barcode" value={item.barcode} />
-        <Row label="Category" value={item.category || "—"} />
-        <Row label="Location" value={item.location || "—"} />
-        <Row label="Min stock" value={String(item.minStock)} />
-        <Row label="Price" value={formatCurrency(item.price)} />
-        <Row label="Cost" value={formatCurrency(item.cost)} />
-        <Row
-          label="Stock value"
-          value={formatCurrency(item.quantity * (item.price || 0))}
-        />
-        <Row label="Updated" value={formatDate(item.lastUpdated)} />
-        {!!item.notes && <Row label="Notes" value={item.notes} />}
-      </View>
-
-      {/* History */}
-      <Text className="text-lg font-bold text-gray-800 mb-2">
-        Stock history
-      </Text>
-      {history.length === 0 ? (
-        <Text className="text-gray-400 mb-6">No movements recorded yet.</Text>
-      ) : (
-        <View className="mb-6">
-          {history.map((tx) => (
-            <View
-              key={tx.id}
-              className="flex-row justify-between items-center py-2 border-b border-gray-100"
-            >
-              <View className="flex-row items-center">
-                <MaterialCommunityIcons
-                  name={tx.change >= 0 ? "arrow-down-bold" : "arrow-up-bold"}
-                  size={18}
-                  color={tx.change >= 0 ? "#059669" : "#DC2626"}
-                />
-                <View className="ml-2">
-                  <Text className="text-gray-800 font-medium">
-                    {tx.change >= 0 ? "+" : ""}
-                    {tx.change} → {tx.resultingQuantity}
-                  </Text>
-                  <Text className="text-xs text-gray-400">
-                    {formatDate(tx.createdAt)}
-                    {tx.reason ? ` · ${tx.reason}` : ""}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          ))}
+        <View style={{ flexDirection: "row", marginTop: spacing.lg, marginHorizontal: -spacing.xs }}>
+          <ActionButton icon="arrow-down-bold-circle-outline" label="Stock in" tone="success" onPress={() => openAdjust("in")} />
+          <ActionButton icon="arrow-up-bold-circle-outline" label="Stock out" tone="danger" onPress={() => openAdjust("out")} disabled={item.quantity <= 0} />
+          <ActionButton icon="clipboard-check-outline" label="Count" tone="info" onPress={() => openAdjust("adjust")} />
         </View>
+      </Card>
+
+      {/* Value & pricing */}
+      <SectionHeader title="Value & pricing" />
+      <Card style={{ flexDirection: "row", padding: 0 }}>
+        <Metric label="Stock value" value={money(item.quantity * (item.price || 0))} />
+        <View style={{ width: 1, backgroundColor: colors.border }} />
+        <Metric label="Unit price" value={money(item.price || 0)} />
+        <View style={{ width: 1, backgroundColor: colors.border }} />
+        <Metric label="Unit cost" value={money(item.cost || 0)} />
+      </Card>
+      {margin !== null && (
+        <Text style={[typography.caption, { marginTop: spacing.sm }]}>
+          Margin {margin.toFixed(1)}% · potential profit {money(item.quantity * ((item.price || 0) - (item.cost || 0)))}
+        </Text>
       )}
 
-      {/* Actions */}
-      <TouchableOpacity
-        className="bg-teal-700 py-3 rounded-lg mb-3"
-        onPress={() => navigation.navigate("Add/Edit Item", { id })}
-      >
-        <Text className="text-white text-center font-semibold">Edit item</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        className="bg-red-600 py-3 rounded-lg"
-        onPress={handleDelete}
-      >
-        <Text className="text-white text-center font-semibold">Delete</Text>
-      </TouchableOpacity>
+      {/* Details */}
+      <SectionHeader title="Details" />
+      <Card>
+        <KeyValue label="SKU" value={item.sku || "—"} />
+        <KeyValue label="Barcode" value={item.barcode || "—"} mono />
+        <KeyValue label="Category" value={item.category || "—"} />
+        <KeyValue label="Supplier" value={item.supplier || "—"} />
+        <KeyValue label="Location" value={item.location || "—"} />
+        <KeyValue label="Unit" value={item.unit || "pcs"} />
+        <KeyValue label="Min stock" value={formatNumber(item.minStock)} />
+        <KeyValue label="Last updated" value={formatDate(item.lastUpdated)} last={!item.notes} />
+        {!!item.notes && <KeyValue label="Notes" value={item.notes} last />}
+      </Card>
+
+      {/* History */}
+      <SectionHeader title="Stock history" />
+      <Card>
+        {history.length === 0 ? (
+          <EmptyState icon="history" title="No movements yet" message="Stock changes for this product appear here." />
+        ) : (
+          history.map((tx, idx) => <MovementRow key={tx.id} tx={tx} last={idx === history.length - 1} />)
+        )}
+      </Card>
+
+      {/* Danger zone */}
+      <View style={{ marginTop: spacing.xl, gap: 10 }}>
+        <Button label="Duplicate product" icon="content-copy" variant="secondary" onPress={() => navigation.navigate("AddEditItem", { duplicateOf: id })} />
+        <Button label="Delete product" icon="trash-can-outline" variant="danger" onPress={handleDelete} loading={busyDelete} />
+      </View>
 
       <StockAdjustModal
-        visible={showAdjust}
+        visible={adjust.open}
         itemId={id}
         itemName={item.name}
+        unit={item.unit || "pcs"}
         currentQuantity={item.quantity}
-        onClose={() => setShowAdjust(false)}
+        initialType={adjust.type}
+        onClose={() => setAdjust({ ...adjust, open: false })}
       />
-    </ScrollView>
+    </Screen>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flex: 1, padding: spacing.md }}>
+      <Text style={typography.caption} numberOfLines={1}>{label}</Text>
+      <Text style={{ fontSize: 15, fontWeight: "800", color: colors.text, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function ActionButton({
+  icon,
+  label,
+  tone,
+  onPress,
+  disabled,
+}: {
+  icon: any;
+  label: string;
+  tone: "success" | "danger" | "info";
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const fg = tone === "success" ? colors.success : tone === "danger" ? colors.danger : colors.info;
+  const bg = tone === "success" ? colors.successSoft : tone === "danger" ? colors.dangerSoft : colors.infoSoft;
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.7}
+      style={{ flex: 1, marginHorizontal: spacing.xs, alignItems: "center", paddingVertical: spacing.md, borderRadius: radius.md, backgroundColor: bg, opacity: disabled ? 0.4 : 1 }}
+    >
+      <MaterialCommunityIcons name={icon} size={22} color={fg} />
+      <Text style={{ color: fg, fontWeight: "700", fontSize: 12, marginTop: 4 }}>{label}</Text>
+    </TouchableOpacity>
   );
 }
