@@ -1,148 +1,120 @@
-// src/screens/LoginScreen.tsx
-import React, { useState, useContext, useEffect } from "react";
-import {
-  View,
-  TextInput,
-  Text,
-  TouchableOpacity,
-  // Pressable, // similar to TouchableOpacity but more customizable
-  // TouchableWithoutFeedback, // similar to Pressable but more basic
-  Alert,
-} from "react-native";
-import { AuthContext } from "../contexts/AuthContext";
+import React, { useContext, useEffect, useState } from "react";
+import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AuthContext } from "../contexts/AuthContext";
+import { Button, Field, Screen } from "../components/ui";
+import { radius, spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
+import { isValidEmail } from "../utils/validators";
+import { AuthHero } from "./AuthHero";
+import { GoogleSection } from "./GoogleButton";
+
+const REMEMBER_KEY = "auth.rememberedEmail";
 
 export default function LoginScreen({ navigation }: any) {
-  const { login, error } = useContext(AuthContext);
+  const { colors, typography } = useTheme();
+  const { login } = useContext(AuthContext);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-
-  const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert("Error", "Please fill in both fields.");
-      return;
-    }
-    await saveEmail();
-    login(email.trim(), password);
-    // Navigation happens automatically: App.tsx swaps to the app stack
-    // once AuthContext's user becomes non-null.
-  };
-
-  const saveEmail = async () => {
-    if (rememberMe) {
-      await AsyncStorage.setItem("email", email.trim());
-    } else {
-      await AsyncStorage.removeItem("email");
-    }
-  };
+  const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const loadEmail = async () => {
-      const savedEmail = await AsyncStorage.getItem("email");
-      if (savedEmail) {
-        setEmail(savedEmail);
+    AsyncStorage.getItem(REMEMBER_KEY).then((saved) => {
+      if (saved) {
+        setEmail(saved);
         setRememberMe(true);
       }
-    };
-    loadEmail();
+    });
   }, []);
 
+  const handleLogin = async () => {
+    const next: typeof errors = {};
+    if (!isValidEmail(email)) next.email = "Enter a valid email address.";
+    if (!password) next.password = "Enter your password.";
+    setErrors(next);
+    if (Object.keys(next).length) return;
+
+    setBusy(true);
+    if (rememberMe) await AsyncStorage.setItem(REMEMBER_KEY, email.trim());
+    else await AsyncStorage.removeItem(REMEMBER_KEY);
+
+    const err = await login(email, password);
+    setBusy(false);
+    // On success App.tsx swaps to the main stack automatically.
+    if (err) setErrors({ form: err });
+  };
+
   return (
-    <View className="flex-1 bg-white justify-center p-6">
-      {/* Main Content Container */}
-      <View className="w-full max-w-sm mx-auto">
-        {/* Header */}
-        <View className="mb-8 items-center">
-          <Text className="text-5xl font-bold text-gray-700 pb-2 text-center">
-            📦Inventori
-          </Text>
-          <Text className=" text-lg font-semibold text-gray-700 text-center mb-1">
-            Your Own Inventory Management System
-          </Text>
-          <Text className="text-gray-500 text-center">
-            Login to your account
-          </Text>
-        </View>
+    <Screen padded={false} maxWidth={460}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: spacing.xl }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <AuthHero title="Welcome back" subtitle="Sign in to manage your inventory." />
 
-        {/* Email Input */}
-        <TextInput
-          placeholder="Email"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          className="border border-gray-300 p-3 rounded-lg mb-4"
-        />
+          <View style={{ height: spacing.xl }} />
 
-        <View className="relative mb-4">
-          {/* Password Input */}
-          <TextInput
-            placeholder="Password"
+          {!!errors.form && (
+            <View style={{ backgroundColor: colors.dangerSoft, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.md, flexDirection: "row", alignItems: "center" }}>
+              <MaterialCommunityIcons name="alert-circle-outline" size={18} color={colors.danger} />
+              <Text style={{ color: colors.danger, marginLeft: 8, flex: 1, fontWeight: "500" }}>{errors.form}</Text>
+            </View>
+          )}
+
+          <Field
+            label="Email"
+            icon="email-outline"
+            placeholder="you@company.com"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoComplete="email"
+            error={errors.email}
+          />
+          <Field
+            label="Password"
+            icon="lock-outline"
+            placeholder="Your password"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-            className="border border-gray-300 p-3 rounded-lg mb-4"
+            secureTextEntry
+            error={errors.password}
           />
 
-          <TouchableOpacity
-            onPress={() => setShowPassword(!showPassword)}
-            activeOpacity={1}
-            className="absolute right-3 top-3"
-          >
-            <Ionicons
-              name={showPassword ? "eye-off" : "eye"}
-              size={22}
-              color="#6B7280" // gray-500
-            />
-          </TouchableOpacity>
-        </View>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.xl }}>
+            <TouchableOpacity onPress={() => setRememberMe((r) => !r)} style={{ flexDirection: "row", alignItems: "center" }}>
+              <MaterialCommunityIcons name={rememberMe ? "checkbox-marked" : "checkbox-blank-outline"} size={20} color={rememberMe ? colors.primary : colors.faint} />
+              <Text style={[typography.caption, { marginLeft: 6, color: colors.textSecondary }]}>Remember me</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => navigation.navigate("ForgotPassword")}>
+              <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 13 }}>Forgot password?</Text>
+            </TouchableOpacity>
+          </View>
 
-        {/* Error Message */}
-        {error && (
-          <Text className="text-red-500 mb-4 text-center">{error}</Text>
-        )}
+          <Button label="Sign in" onPress={handleLogin} loading={busy} icon="login" />
 
-        {/* Remember Me Checkbox */}
-        <View className="flex-row items-center mb-4">
-          <TouchableOpacity
-            onPress={() => setRememberMe(!rememberMe)}
-            className="flex-row items-center mb-4"
-            activeOpacity={0.8}
-          >
-            <MaterialCommunityIcons
-              name={rememberMe ? "checkbox-marked" : "checkbox-blank-outline"}
-              size={24}
-              color="#0D9488" // teal-600
-            />
-            <Text className="ml-2 text-gray-700">Remember Me</Text>
-          </TouchableOpacity>
-        </View>
+          <GoogleSection />
 
-        {/* Login Button */}
-        <TouchableOpacity
-          className="bg-teal-600 py-3 rounded-lg mb-4"
-          onPress={handleLogin}
-        >
-          <Text className="text-white text-center font-semibold">Login</Text>
-        </TouchableOpacity>
+          <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", marginTop: spacing.xl }}>
+            <Text style={typography.caption}>New to Inventori? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate("Register")}>
+              <Text style={{ color: colors.primary, fontWeight: "700" }}>Create an account</Text>
+            </TouchableOpacity>
+          </View>
 
-        {/* Forgot Password & Register Links */}
-        <View className="flex-row justify-between mt-4">
-          <TouchableOpacity
-            onPress={() => navigation.navigate("ForgotPassword")}
-          >
-            <Text className="text-teal-600 underline text-lg">
-              Forgot Password?
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.navigate("Register")}>
-            <Text className="text-teal-600 underline text-lg">Register</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
+          <View style={{ flexDirection: "row", justifyContent: "center", marginTop: spacing.lg }}>
+            <TouchableOpacity onPress={() => navigation.navigate("Legal", { doc: "privacy" })}>
+              <Text style={[typography.caption, { fontSize: 12 }]}>Privacy</Text>
+            </TouchableOpacity>
+            <Text style={[typography.caption, { fontSize: 12, marginHorizontal: 8 }]}>·</Text>
+            <TouchableOpacity onPress={() => navigation.navigate("Legal", { doc: "terms" })}>
+              <Text style={[typography.caption, { fontSize: 12 }]}>Terms</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
   );
 }

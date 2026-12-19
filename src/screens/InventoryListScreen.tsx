@@ -1,108 +1,102 @@
-// src/screens/InventoryListScreen.tsx
+// Inventory: searchable, filterable list of every product.
 import React, { useContext } from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  ActivityIndicator,
-  TouchableOpacity,
-  Share,
-  Alert,
-} from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { FlatList, ActivityIndicator, View, Text, Alert, Share } from "react-native";
+import { InventoryContext } from "../contexts/InventoryContext";
 import ItemCard from "../components/ItemCard";
 import SearchSortBar from "../components/SearchSortBar";
-import { InventoryContext } from "../contexts/InventoryContext";
+import { EmptyState, Header, IconButton, Screen, Card } from "../components/ui";
+import { spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
 import { itemsToCsv } from "../utils/format";
 
 export default function InventoryListScreen({ navigation }: any) {
-  const { items, visibleItems, loading, error } = useContext(InventoryContext);
+  const { colors, typography } = useTheme();
+  const { items, visibleItems, loading, error, search, categoryFilter, statusFilter, setSearch, setCategoryFilter, setStatusFilter } = useContext(InventoryContext);
+
+  const filtersActive = search.trim() !== "" || categoryFilter !== null || statusFilter !== "all";
 
   const handleExport = async () => {
     if (items.length === 0) {
-      Alert.alert("Nothing to export", "Add some items first.");
+      Alert.alert("Nothing to export", "Add some products first.");
       return;
     }
-    const csv = itemsToCsv(items);
     try {
-      await Share.share({
-        title: "inventory.csv",
-        message: csv,
-      });
+      await Share.share({ title: "inventory.csv", message: itemsToCsv(items) });
     } catch {
       Alert.alert("Export failed", "Could not share the CSV.");
     }
   };
 
   return (
-    <View className="flex-1 bg-gray-50 px-4 pt-4">
-      {/* Header */}
-      <View className="flex-row justify-between items-center mb-4">
-        <Text className="text-2xl font-bold text-teal-700">Inventory</Text>
-        <View className="flex-row">
-          <TouchableOpacity
-            onPress={handleExport}
-            className="p-2 mr-2 bg-gray-200 rounded-lg"
-          >
-            <MaterialCommunityIcons
-              name="file-export-outline"
-              size={20}
-              color="#374151"
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => navigation.navigate("Add/Edit Item", {})}
-            className="p-2 bg-teal-600 rounded-lg"
-          >
-            <MaterialCommunityIcons name="plus" size={20} color="#fff" />
-          </TouchableOpacity>
-        </View>
-      </View>
+    <Screen>
+      <Header
+        brand
+        title="Inventory"
+        subtitle={`${items.length} total products`}
+        right={
+          <View style={{ flexDirection: "row" }}>
+            <IconButton icon="export-variant" onPress={handleExport} accessibilityLabel="Export CSV" />
+            <View style={{ width: spacing.sm }} />
+            <IconButton icon="plus" variant="primary" onPress={() => navigation.navigate("AddEditItem", {})} accessibilityLabel="Add product" />
+          </View>
+        }
+      />
 
-      <SearchSortBar />
+      <View style={{ flex: 1 }}>
+        {error && (
+          <Card style={{ backgroundColor: colors.dangerSoft, borderColor: colors.dangerSoft, marginBottom: spacing.md, padding: spacing.md }}>
+            <Text style={{ color: colors.danger }}>{error}</Text>
+          </Card>
+        )}
 
-      {error && (
-        <View className="bg-red-50 p-3 rounded-lg mb-3">
-          <Text className="text-red-700 text-sm">{error}</Text>
-        </View>
-      )}
-
-      {loading ? (
-        <View className="flex-1 justify-center items-center">
-          <ActivityIndicator size="large" color="#0D9488" />
-        </View>
-      ) : visibleItems.length === 0 ? (
-        <View className="flex-1 justify-center items-center">
-          <MaterialCommunityIcons
-            name="package-variant"
-            size={48}
-            color="#9CA3AF"
+        {loading ? (
+          <View style={{ flex: 1, justifyContent: "center" }}>
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        ) : (
+          <FlatList
+            data={visibleItems}
+            keyExtractor={(item) => item.id!}
+            ListHeaderComponent={<SearchSortBar count={visibleItems.length} />}
+            ListEmptyComponent={
+              items.length === 0 ? (
+                <EmptyState
+                  icon="package-variant-closed"
+                  title="No products yet"
+                  message="Add your first product manually or scan its barcode."
+                  action={{ label: "Add product", icon: "plus", onPress: () => navigation.navigate("AddEditItem", {}) }}
+                />
+              ) : (
+                <EmptyState
+                  icon="filter-remove-outline"
+                  title="No matches"
+                  message="Try a different search or clear your filters."
+                  action={
+                    filtersActive
+                      ? {
+                          label: "Clear filters",
+                          icon: "filter-off-outline",
+                          onPress: () => {
+                            setSearch("");
+                            setCategoryFilter(null);
+                            setStatusFilter("all");
+                          },
+                        }
+                      : undefined
+                  }
+                />
+              )
+            }
+            renderItem={({ item }) => (
+              <ItemCard item={item} onPress={() => navigation.navigate("ItemDetail", { id: item.id })} />
+            )}
+            contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           />
-          <Text className="text-gray-500 mt-3">
-            {items.length === 0 ? "No items yet." : "No items match your filters."}
-          </Text>
-          {items.length === 0 && (
-            <Text className="text-gray-500 mt-1">
-              Add one via Scan or the + button.
-            </Text>
-          )}
-        </View>
-      ) : (
-        <FlatList
-          data={visibleItems}
-          keyExtractor={(item) => item.id!}
-          renderItem={({ item }) => (
-            <ItemCard
-              item={item}
-              onPress={() =>
-                navigation.navigate("Item Detail", { id: item.id })
-              }
-            />
-          )}
-          contentContainerClassName="pb-6"
-          showsVerticalScrollIndicator={false}
-        />
-      )}
-    </View>
+        )}
+      </View>
+    </Screen>
   );
 }
+

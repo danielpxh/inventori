@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Web build output
+dist-web/
+
+# Claude Code local config and project skills
+.claude/

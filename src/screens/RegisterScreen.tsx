@@ -1,107 +1,97 @@
-// src/screens/RegisterScreen.tsx
-import React, { useState } from "react";
-import { View, TextInput, Text, TouchableOpacity, Alert } from "react-native";
-import { getAuth, createUserWithEmailAndPassword } from "firebase/auth";
+import React, { useContext, useMemo, useState } from "react";
+import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AuthContext } from "../contexts/AuthContext";
+import { Button, Field, PasswordMeter, Screen } from "../components/ui";
+import { spacing } from "../theme";
+import { useTheme } from "../theme/useTheme";
+import { isValidEmail, passwordStrength, toTitleCase } from "../utils/validators";
+import { AuthHero } from "./AuthHero";
+import { GoogleSection } from "./GoogleButton";
 
 export default function RegisterScreen({ navigation }: any) {
+  const { colors, typography } = useTheme();
+  const { register } = useContext(AuthContext);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const [errors, setErrors] = useState<{ firstName?: string; lastName?: string; email?: string; password?: string; confirm?: string; terms?: string; form?: string }>({});
+  const [busy, setBusy] = useState(false);
+
+  const strength = useMemo(() => passwordStrength(password), [password]);
 
   const handleRegister = async () => {
-    if (!email || !password || !confirmPassword) {
-      Alert.alert("Error", "Please fill in all fields.");
-      return;
-    }
+    const next: typeof errors = {};
+    if (!firstName.trim()) next.firstName = "Enter your first name.";
+    if (!lastName.trim()) next.lastName = "Enter your last name.";
+    if (!isValidEmail(email)) next.email = "Enter a valid email address.";
+    if (password.length < 6) next.password = "Use at least 6 characters.";
+    if (confirm !== password) next.confirm = "Passwords don't match.";
+    if (!accepted) next.terms = "Please accept the Terms and Privacy Policy to continue.";
+    setErrors(next);
+    if (Object.keys(next).length) return;
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-
-    try {
-      const auth = getAuth();
-      await createUserWithEmailAndPassword(auth, email, password);
-      Alert.alert("Success", "Account created! You can now log in.", [
-        { text: "OK", onPress: () => navigation.navigate("Login") },
-      ]);
-    } catch (err: any) {
-      console.error("❌ Register error:", err.code);
-      switch (err.code) {
-        case "auth/email-already-in-use":
-          setError("This email is already registered.");
-          break;
-        case "auth/invalid-email":
-          setError("Invalid email format.");
-          break;
-        case "auth/weak-password":
-          setError("Password is too weak. Use 6+ characters.");
-          break;
-        default:
-          setError("Registration failed. Please try again.");
-      }
-    }
+    setBusy(true);
+    const err = await register(toTitleCase(firstName), toTitleCase(lastName), email, password);
+    setBusy(false);
+    // On success the auth listener signs the user in and App.tsx switches screens.
+    if (err) setErrors({ form: err });
   };
 
   return (
-    <View className="flex-1 bg-white justify-center px-6">
-      {/* Header */}
-      <View className="items-center mb-8">
-        <Text className="text-5xl font-bold text-teal-700 pb-2">
-          📱Register User
-        </Text>
-        <Text className="text-gray-500">Create a new user account</Text>
-      </View>
+    <Screen padded={false} maxWidth={460}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: spacing.xl }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <AuthHero title="Create account" subtitle="Start tracking your stock in minutes." />
+          <View style={{ height: spacing.xl }} />
 
-      {/* Form */}
-      <TextInput
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        className="border border-gray-300 p-3 rounded-lg mb-4"
-      />
+          {!!errors.form && <Text style={{ color: colors.danger, marginBottom: spacing.md, fontWeight: "500" }}>{errors.form}</Text>}
 
-      <TextInput
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        className="border border-gray-300 p-3 rounded-lg mb-4"
-      />
+          <View style={{ flexDirection: "row" }}>
+            <View style={{ flex: 1, marginRight: spacing.sm }}>
+              <Field label="First name" icon="account-outline" placeholder="e.g. Test" value={firstName} onChangeText={setFirstName} autoCapitalize="words" autoComplete="given-name" error={errors.firstName} />
+            </View>
+            <View style={{ flex: 1, marginLeft: spacing.sm }}>
+              <Field label="Last name" placeholder="e.g. Abc" value={lastName} onChangeText={setLastName} autoCapitalize="words" autoComplete="family-name" error={errors.lastName} />
+            </View>
+          </View>
 
-      <TextInput
-        placeholder="Confirm Password"
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-        secureTextEntry
-        className="border border-gray-300 p-3 rounded-lg mb-4"
-      />
+          <Field label="Email" icon="email-outline" placeholder="you@company.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" error={errors.email} />
+          <Field label="Password" icon="lock-outline" placeholder="At least 6 characters" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} />
+          <PasswordMeter strength={strength} visible={password.length > 0} />
+          <Field label="Confirm password" icon="lock-check-outline" placeholder="Re-enter password" value={confirm} onChangeText={setConfirm} secureTextEntry error={errors.confirm} />
 
-      {error && <Text className="text-red-500 mb-4 text-center">{error}</Text>}
+          <TouchableOpacity onPress={() => setAccepted((a) => !a)} style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: errors.terms ? 4 : spacing.xl }}>
+            <MaterialCommunityIcons name={accepted ? "checkbox-marked" : "checkbox-blank-outline"} size={20} color={accepted ? colors.primary : colors.faint} />
+            <Text style={[typography.caption, { marginLeft: 8, flex: 1, color: colors.textSecondary }]}>
+              I agree to the{" "}
+              <Text style={{ color: colors.primary, fontWeight: "600" }} onPress={() => navigation.navigate("Legal", { doc: "terms" })}>
+                Terms of Service
+              </Text>{" "}
+              and{" "}
+              <Text style={{ color: colors.primary, fontWeight: "600" }} onPress={() => navigation.navigate("Legal", { doc: "privacy" })}>
+                Privacy Policy
+              </Text>
+              .
+            </Text>
+          </TouchableOpacity>
+          {!!errors.terms && <Text style={{ color: colors.danger, fontSize: 12, marginBottom: spacing.md }}>{errors.terms}</Text>}
 
-      <TouchableOpacity
-        className="bg-teal-600 py-3 rounded-lg mb-4"
-        onPress={handleRegister}
-      >
-        <Text className="text-white text-center font-semibold">Register</Text>
-      </TouchableOpacity>
+          <Button label="Create account" onPress={handleRegister} loading={busy} icon="account-plus-outline" style={{ marginTop: spacing.sm }} />
 
-      <TouchableOpacity
-        onPress={() => navigation.navigate("Login")}
-        className="mt-4"
-      >
-        <Text className="text-teal-600 text-center underline text-lg">
-          Already have an account? Login
-        </Text>
-      </TouchableOpacity>
-    </View>
+          <GoogleSection label="Sign up with Google" />
+
+          <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", marginTop: spacing.xl }}>
+            <Text style={typography.caption}>Already have an account? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate("Login")}>
+              <Text style={{ color: colors.primary, fontWeight: "700" }}>Sign in</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
   );
 }
