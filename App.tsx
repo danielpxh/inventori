@@ -16,6 +16,7 @@ import SettingsScreen from "./src/screens/SettingsScreen";
 import ItemDetailScreen from "./src/screens/ItemDetailScreen";
 import AddEditItemScreen from "./src/screens/AddEditItemScreen";
 import ActivityScreen from "./src/screens/ActivityScreen";
+import StockCountScreen from "./src/screens/StockCountScreen";
 import AlertsScreen from "./src/screens/AlertsScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
 import LegalScreen from "./src/screens/LegalScreen";
@@ -184,6 +185,7 @@ function AppStack() {
       <Stack.Screen name="ItemDetail" component={ItemDetailScreen} />
       <Stack.Screen name="AddEditItem" component={AddEditItemScreen} options={{ presentation: "modal" }} />
       <Stack.Screen name="Activity" component={ActivityScreen} />
+      <Stack.Screen name="StockCount" component={StockCountScreen} />
       <Stack.Screen name="Alerts" component={AlertsScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Legal" component={LegalScreen} />

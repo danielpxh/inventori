@@ -11,7 +11,7 @@ import { itemsToCsv } from "../utils/format";
 
 export default function InventoryListScreen({ navigation }: any) {
   const { colors, typography } = useTheme();
-  const { items, visibleItems, loading, error, search, categoryFilter, statusFilter, setSearch, setCategoryFilter, setStatusFilter } = useContext(InventoryContext);
+  const { items, visibleItems, loading, error, search, categoryFilter, statusFilter, setSearch, setCategoryFilter, setStatusFilter, canEdit } = useContext(InventoryContext);
 
   const filtersActive = search.trim() !== "" || categoryFilter !== null || statusFilter !== "all";
 
@@ -37,7 +37,7 @@ export default function InventoryListScreen({ navigation }: any) {
           <View style={{ flexDirection: "row" }}>
             <IconButton icon="export-variant" onPress={handleExport} accessibilityLabel="Export CSV" />
             <View style={{ width: spacing.sm }} />
-            <IconButton icon="plus" variant="primary" onPress={() => navigation.navigate("AddEditItem", {})} accessibilityLabel="Add product" />
+            {canEdit && <IconButton icon="plus" variant="primary" onPress={() => navigation.navigate("AddEditItem", {})} accessibilityLabel="Add product" />}
           </View>
         }
       />

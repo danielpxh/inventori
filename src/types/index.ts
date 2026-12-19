@@ -46,6 +46,11 @@ export interface StockTransaction {
   /** Resulting quantity after the change. */
   resultingQuantity: number;
   reason?: string;
+  /** For receipts: the unit cost paid, and the item's average cost afterwards. */
+  unitCost?: number;
+  costAfter?: number;
+  /** The user who recorded the movement (the workspace is ownerId). */
+  actorId?: string;
   createdAt: string;
 }
 

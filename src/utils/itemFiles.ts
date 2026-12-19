@@ -66,20 +66,93 @@ export const downloadJson = (filename: string, data: unknown): void => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-/** Web only: let the user pick a JSON file and return its parsed contents. */
-export const pickJsonFile = (): Promise<unknown> =>
+/** Split CSV text into rows of cells. Handles quoted cells and commas inside quotes. */
+export const parseCsv = (text: string): string[][] => {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ",") {
+      row.push(cell.trim());
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell.trim());
+      if (row.some((c) => c !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+  row.push(cell.trim());
+  if (row.some((c) => c !== "")) rows.push(row);
+  return rows;
+};
+
+/**
+ * Convert CSV text to item rows. The first line is the header; column names are matched
+ * case-insensitively, so "Min Stock" and "minstock" both work.
+ */
+export const csvToRows = (text: string): Record<string, unknown>[] => {
+  const [header, ...body] = parseCsv(text);
+  if (!header) return [];
+  const keys = header.map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
+  const map: Record<string, string> = {
+    name: "name", sku: "sku", barcode: "barcode", quantity: "quantity", qty: "quantity",
+    location: "location", category: "category", unit: "unit", supplier: "supplier",
+    price: "price", sellingprice: "price", cost: "cost", unitcost: "cost",
+    minstock: "minStock", reorderlevel: "minStock", notes: "notes", note: "notes",
+  };
+  return body.map((cells) => {
+    const obj: Record<string, unknown> = {};
+    keys.forEach((k, idx) => {
+      const field = map[k];
+      if (!field) return;
+      const raw = cells[idx] ?? "";
+      obj[field] = ["quantity", "price", "cost", "minStock"].includes(field) && raw !== "" ? Number(raw) : raw;
+    });
+    return obj;
+  });
+};
+
+/** Web only: let the user pick a JSON or CSV file and return its name and text. */
+export const pickImportFile = (): Promise<{ name: string; text: string }> =>
   new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "application/json,.json";
+    input.accept = "application/json,.json,text/csv,.csv";
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return reject(new Error("No file selected."));
       try {
-        resolve(JSON.parse(await file.text()));
+        resolve({ name: file.name, text: await file.text() });
       } catch {
-        reject(new Error("That file is not valid JSON."));
+        reject(new Error("Could not read that file."));
       }
     };
     input.click();
   });
+
+/** Parse a picked file (JSON array or CSV) into item rows, ready for parseItemsJson. */
+export const parseImportText = (name: string, text: string): unknown => {
+  if (name.toLowerCase().endsWith(".csv")) return csvToRows(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error("That file is not valid JSON.");
+  }
+};
